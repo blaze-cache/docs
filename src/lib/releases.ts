@@ -58,11 +58,13 @@ const NAV_040: NavItem[] = [
   ...NAV_CURRENT.slice(7), // react-query … repo
 ];
 
-/** The 0.5 beta inserts its typed query section right after the core material. */
+/** The 0.5 beta inserts its typed query section right after the core material, then the
+ *  two devtools sections beta.1 and beta.2 added (headless observability, then the panel). */
 const NAV_BETA: NavItem[] = [
   ...NAV_040.slice(0, 4), // overview … core (events render beneath it)
   { id: "query", label: "Typed Query API" },
   { id: "devtools", label: "Devtools" },
+  { id: "panel", label: "React Panel" },
   { id: "shared", label: "Shared Contract" },
   ...NAV_040.slice(4), // persistence … repo
 ];
@@ -177,24 +179,26 @@ benchmarks/
 docs/                  benchmarks/RESULTS.md · plan/0.4.0-roadmap.md · security/
 .github/               rust.yml · js.yml (offline + live + bench:ci) · security.yml`;
 
-/** The 0.5.0-beta layout adds the devtools package and the query engine to the 0.4 tree. */
+/** The 0.5.0-beta layout adds the devtools packages, the query engine and the
+ *  schema-v2 IndexedDB scan path to the 0.4 tree. */
 const LAYOUT_050 = `crates/
   blaze-cache-core/    Rust engine: slab, SIEVE queue, tags, TTL, stats, bytes arena, opt-in indexes
   blaze-cache-wasm/    wasm-bindgen bindings (raw keys, tagged writes, query bindings)
 packages/
-  core/                @blaze-cache/core  (loader, persistence, multi-tab, query, shared subpath)
+  core/                @blaze-cache/core  (loader, persistence, schema v2 scan, query, shared subpath)
   axios/               @blaze-cache/axios (HTTP adapter)
   fetch/               @blaze-cache/fetch (drop-in fetch() replacement)
   ky/                  @blaze-cache/ky (ky.extend hook, ky v1 + v2)
   ofetch/              @blaze-cache/ofetch (ofetch / $fetch adapter)
   react-query/         @blaze-cache/react-query (v5 mirror + hook)
   swr/                 @blaze-cache/swr (SWR persist + hook)
-  devtools/            @blaze-cache/devtools (registry, snapshots, event feed)
+  devtools/            @blaze-cache/devtools (registry, snapshots, actions, event feed)
+  devtools-react/      @blaze-cache/devtools-react (React panel + headless useDevtools hook)
   integration-tests/   several packages sharing one cache
-examples/              one Vite playground per package
+examples/              one Vite playground per package, each with an opt-in devtools panel
 benchmarks/
   cache/               pnpm bench — Node matrix, 10 scenarios × 5 payload sizes
-  browser/             pnpm bench:browser — the same suite in headless Chrome
+  browser/             pnpm bench:browser — headless Chrome, plus --idb real-IndexedDB runs
   framework/           TanStack Query / SWR cache-store comparison
   results/             published JSON + checked-in CI baseline
 docs/                  benchmarks/RESULTS.md · plan/0.5.0-roadmap.md · plan/0.6.0-roadmap.md · security/
@@ -301,17 +305,19 @@ const CURRENT_RELEASE: Release = {
 };
 
 // The 0.5.0 beta line: 0.4.0 plus the devtools registry, the typed query API with opt-in
-// indexes, and the wasm-free shared contract subpath. Served on /beta under npm's `beta`
-// dist-tag, so every install command below carries @beta. It renders the whole 0.4 page —
-// nothing the stable route documents was removed — and only adds the query methods to the
-// API table.
+// indexes and the wasm-free shared contract subpath (beta.1), then the React panel, the
+// tab-attributed action layer and IndexedDB schema v2 disk queries (beta.2). Served on
+// /beta under npm's `beta` dist-tag, so every install command below carries @beta. It
+// renders the whole 0.4 page — nothing the stable route documents was removed — and only
+// adds the query methods to the API table.
 const BETA_RELEASE: Release = {
-  id: "beta", version: "0.5.0-beta", badge: "v0.5.0-beta", legacy: false, prerelease: true, isNew: false, installTag: "@beta",
-  metaDescription: "Blaze Cache 0.5.0-beta prerelease documentation: @blaze-cache/devtools for zero-cost observability, the typed query API (query, queryKeys, count) with opt-in indexes and cursor paging, the wasm-free @blaze-cache/core/shared subpath, and additive invalidate tags — powered by Rust and WebAssembly.",
-  tests: { total: 644, detail: "510 package/integration · 27 benchmark-suite checks · 67 Rust engine · 7 allocation · 4 doctests · 29 wasm" },
+  id: "beta", version: "0.5.0-beta.2", badge: "v0.5.0-beta.2", legacy: false, prerelease: true, isNew: false, installTag: "@beta",
+  metaDescription: "Blaze Cache 0.5.0-beta.2 prerelease documentation: the @blaze-cache/devtools-react in-app React panel and headless useDevtools() hook, tab-attributed mutation actions, @blaze-cache/devtools zero-cost observability, the typed query API (query, queryKeys, count) with opt-in indexes and cursor paging, IndexedDB schema v2 with paged scan() disk queries and eager v1 migration, and the wasm-free @blaze-cache/core/shared subpath — powered by Rust and WebAssembly.",
+  tests: { total: 698, detail: "559 package/integration · 32 benchmark-suite checks · 67 Rust engine · 7 allocation · 4 doctests · 29 wasm" },
   packages: [
     { pkg: "@blaze-cache/core", note: "Cache engine (Wasm + TS bindings)", peers: "None" },
-    { pkg: "@blaze-cache/devtools", note: "Read-only observability: registry, snapshots, event feed", peers: "None" },
+    { pkg: "@blaze-cache/devtools", note: "Read-only observability: registry, snapshots, actions, event feed", peers: "None" },
+    { pkg: "@blaze-cache/devtools-react", note: "React panel + headless useDevtools() hook", peers: "react >= 18, react-dom >= 18" },
     { pkg: "@blaze-cache/axios", note: "Axios HTTP adapter", peers: "axios >= 1.7.0" },
     { pkg: "@blaze-cache/fetch", note: "Drop-in fetch() with HTTP caching", peers: "None" },
     { pkg: "@blaze-cache/ky", note: "ky HTTP adapter (ky v1 & v2)", peers: "ky >= 1.14 || 2" },
@@ -322,7 +328,9 @@ const BETA_RELEASE: Release = {
   quickStart: [
     "# core is the only package you must install", "npm install @blaze-cache/core@beta", "",
     "# optional: read-only observability for the cache",
-    "npm install @blaze-cache/devtools@beta", "",
+    "npm install @blaze-cache/devtools@beta",
+    "# optional: the in-app React panel + headless hook (needs react, react-dom)",
+    "npm install @blaze-cache/devtools-react@beta", "",
     "# then only the integrations you use",
     "npm install @blaze-cache/axios@beta",
     "npm install @blaze-cache/fetch@beta",
@@ -334,12 +342,16 @@ const BETA_RELEASE: Release = {
     "# optional: SWR config", "npm install swr",
   ],
   whatsNew: [
+    { kind: "new", title: "New package: `@blaze-cache/devtools-react`", desc: "The in-app panel plus the headless `useDevtools()` hook that feeds it — both inert until a cache is attached. The hook returns `{ caches, selected, snapshot, events, actions, attach, detach, commit, loadMore }` so an app can build its own UI; `<DevtoolsPanel cache={cache} />` gives you the built one: a cache selector, overview cards, a filtered live event feed, an entry table with TTL countdown, tags and a value inspector, and a persistence tab with flush, hydrate and rotate. Destructive actions confirm first, a production build renders nothing unless `enabled: true` says otherwise, and a declarative shortcut (`'mod+shift+k'`) toggles it in development. All seven Vite examples wire it behind a dev-only flag, and `pnpm dev:devtools` runs a dedicated playground.", href: "#panel", more: "React Panel", commits: ["687ba93", "e650770", "1a495b9"] },
+    { kind: "new", title: "Mutation actions, attributed to the tab", desc: "`@blaze-cache/devtools` gains a headless action layer with no UI attached: `get`/`peek`/`summary` plus `set` (JSON or text, with TTL and tags), `delete`, `clear`, `invalidateTags`, `prune`, `touch`, `resetStats`, `flush`, `hydrate` and `rotate`. Every action runs through the same internal path as a local mutation and carries this tab's `clientId`, so 0.4.0's multi-tab sync broadcasts a panel edit exactly like an application write. Reads never move the counters, persistence actions reject with one clear error when the cache has no persistence, and the store's `commit()` applies the mutation, flushes pending writes, then refreshes — a fresh edit is never rendered from a stale page.", href: "#panel", more: "React Panel", commits: ["e76bd55", "d2eda7e"] },
+    { kind: "new", title: "IndexedDB schema v2: paged on-disk queries", desc: "`scan(filter, { cursor, limit })` joins `CachePersistence` as an optional method, so custom adapters keep working unchanged. It walks cursors over the new `tags` (multiEntry) and `expiresAt` indexes and returns metadata rows only — no `getAll()`, no structured-cloned value, because payloads moved out-of-line into a companion `values` store. v1 rows migrate eagerly inside `onupgradeneeded` (cursor-based and abortable), a namespace written by a newer schema resets loudly instead of being misread, and a database written at a newer version opens without a VersionError. The panel's entry table reads `scan()` pages — a 100k-entry cache never becomes a 100k-row array in the UI — with a bounded `entries()` snapshot as the fallback for adapters that lack it.", href: "#panel", more: "React Panel", commits: ["b151991"] },
+    { kind: "testing", title: "Real-IDB benchmark harness", desc: "`benchmarks/browser` gained real-IndexedDB flush and hydration scenarios measured through the actual browser storage, labelled beside the in-memory rows so the two are never conflated, plus a `--idb` CLI mode (`pnpm bench:browser -- --idb`) to run them alone. The published numbers land in beta.4 with hardware, adapter and spread, next to the tiered-storage work they measure.", href: "#benchmarks", more: "Benchmarks", commits: ["b669103"] },
     { kind: "new", title: "New package: `@blaze-cache/devtools`", desc: "Zero-cost-by-default observability. `attach(cache, { label? })` returns a handle with `detach`, `list` and `dispose`; the registry listens on wildcard events through a weak reference and `dispose()` removes every listener, so the drop log switches back off. Snapshots are built on demand — never on the hot path — with `maxEntries` / `maxValueBytes` caps and explicit truncation markers, values are cloned-or-described through a safe summarizer (`BigInt`, cycles, nested secrets redacted), and a versioned `{ protocol: 1, tabId, cacheId, kind }` envelope carries snapshots, events and actions to any transport.", href: "#devtools", more: "Devtools", commits: ["06023b0", "869f81a", "bf61eda", "7819be6", "985cff8"] },
     { kind: "new", title: "Typed query API: `query()`, `queryKeys()`, `count()`", desc: "Paged lookups over prefix, tags, a TTL range or a key allow-list. `limit` is required, the opaque `cursor` resumes after the last key and survives that key's deletion, `includeValues` returns rows only alongside both `maxEntries` and `maxValueBytes` caps, `withTotal` adds a count pass, and `truncated` says when the caps cut a page short — so a consumer can never mistake a capped page for the end of the results. The wasm bindings expose the same query across the boundary.", href: "#query", more: "Typed Query API", commits: ["967419c", "b96387d", "a5dac81"] },
     { kind: "new", title: "Opt-in indexes, zero cost when off", desc: "`indexes: true` builds prefix, tag and TTL indexes and backfills them once. With indexes off the hot path pays nothing, and `query()` refuses to guess: without an indexed constraint it throws unless the filter explicitly opts into `fullScan: true`. Indexed pages seek to the first match and stop at the first extra one, and allocation tests pin both the off path (zero) and the on path (backfill + one page).", href: "#query", more: "Typed Query API", commits: ["36bb58b", "dcb54bb"] },
     { kind: "new", title: "`@blaze-cache/core/shared` — the wasm-free contract subpath", desc: "A server-safe subpath with no wasm import: the redaction patterns, the frozen duck-typed `BlazeRecord` guard and the `<binding>:<feature>` kind convention. Every transport and the devtools summarizer import the contract from one place, so the shape can never drift between them.", href: "#shared", more: "Shared Contract", commits: ["5f3e1dd", "157c225"] },
     { kind: "new", title: "`invalidate` events now carry `tags`", desc: "The `invalidate` event and `CacheChange` gained a `tags` array alongside `keys`: listeners run after the entries are gone, so `tagsOf(key)` could not recover them after the fact. Additive — existing listeners keep working — and the only shape change in 0.5.0.", href: "#events", more: "Events", commits: ["967419c"] },
-    { kind: "testing", title: "644 automated checks, all green", desc: "510 offline package and integration tests (17 of them the new devtools suite), 27 benchmark-suite checks, 67 Rust engine tests, 7 allocation tests — both indexes on and off — 4 doctests and 29 wasm-binding tests. The live network suites remain opt-in, and the same-runner A/B bench gate passed on the release commit.", href: "#repo", more: "Repo & Development", commits: ["1a1e7e0", "db35877"] },
+    { kind: "testing", title: "698 automated checks, all green", desc: "559 offline package and integration tests — 25 of them the new React panel suite: the headless store, SSR markup and eight DOM interaction tests that click through set, clear, touch, delete, rotate and paged loads — plus 32 benchmark-suite checks, 67 Rust engine tests, 7 allocation tests (indexes both on and off), 4 doctests and 29 wasm-binding tests. The live network suites remain opt-in, and the same-runner A/B bench gate now scores only shipped adapters, so a control stack drifting between two sequential runs can no longer fail the build.", href: "#repo", more: "Repo & Development", commits: ["1a495b9", "47682c5"] },
   ],
   nav: NAV_BETA,
   coreMethods: [...CORE_METHODS, ...INTROSPECTION.map((m) => ({ ...m, isNew: false })), ...SUBSCRIPTIONS.map((m) => ({ ...m, isNew: false })), ...STORAGE_METHODS.map((m) => ({ ...m, isNew: false })), ...QUERY_METHODS],

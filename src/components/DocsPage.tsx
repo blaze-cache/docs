@@ -54,7 +54,7 @@ function VersionLink({ to, active, children, isNew }: { to: string; active: bool
 
 /** Sidebar group heading for a nav id — '' when the item belongs to no group. */
 function navGroup(id: string): string {
-  if (["core", "query", "devtools", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
+  if (["core", "query", "devtools", "panel", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
   if (["rq", "swr", "axios", "fetch", "ky", "ofetch"].includes(id)) return "Adapters"
   if (id === "usage") return "Usage"
   if (["benchmarks", "examples", "repo"].includes(id)) return "Repo"
@@ -253,6 +253,27 @@ console.log(summarize({ authorization: 'Bearer abc' })); // → [redacted]
 // …later — hands the core's drop-log state back exactly
 off();
 handle.detach(); // or detach(cache) / dispose() for every handle`
+  const panelExample = `import { DevtoolsPanel, useDevtools } from '@blaze-cache/devtools-react';
+
+// The built-in panel — dev-only by default: a production build renders nothing
+// unless you pass enabled={true} explicitly. Toggles with mod+shift+k.
+<DevtoolsPanel cache={cache} label="playground" />;
+
+// The headless hook — the same store the panel uses, for an app's own UI.
+const { caches, selected, snapshot, events, actions, commit, loadMore } =
+  useDevtools({ caches: [cache], enabled: import.meta.env.DEV });
+
+// commit() applies the mutation, flushes pending writes, then refreshes —
+// so the page you read next already sees your edit.
+commit(() => actions.set('user:1', '{"role":"admin"}', { parse: 'json', ttlMs: 60_000 }));
+commit(() => actions.invalidateTags('user'));
+commit(() => actions.touch('user:1'));          // → false when the key is gone
+
+// Reads never move the counters; persistence actions reject with one clear error
+// when the cache was created without persistence.
+console.log(actions.summary('user:1', { valueMode: 'summary' }));
+await actions.flush();                          // or hydrate() / rotate('gen-2')`;
+
   const sharedExample = `// No wasm, no IndexedDB, no DOM — safe in Node, SSR and serializers.
 import {
   REDACT_KEY_PATTERNS, isRedactedKey, redactKey,
@@ -910,6 +931,97 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     and fall back to a bounded full scan otherwise — so a cache created without indexes is
                     still inspectable. The versioned envelope and the frozen redaction contract come from{" "}
                     <code>@blaze-cache/core/shared</code>, which is wasm-free and safe to import on a server.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+              </>
+            )}
+
+            {/* React Panel — beta.2's in-app UI, tab-attributed actions and paged disk reads */}
+            {isBeta && (
+              <>
+                <section id="panel" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Component size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">React Panel</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/devtools-react</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The in-app panel over <code>@blaze-cache/devtools</code> — plus the headless{" "}
+                    <code>useDevtools()</code> hook for an app that wants its own UI. Neither registers a
+                    listener until a cache is attached, neither renders in a production build unless{" "}
+                    <code>enabled: true</code> says otherwise, and every mutation runs through the same
+                    internal path as an application write — so 0.4.0's multi-tab sync broadcasts a panel
+                    edit exactly like a local one, attributed to the tab that made it.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">&lt;DevtoolsPanel /&gt; · useDevtools() · commit()</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{panelExample}</code></pre><CopyButton text={panelExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "<DevtoolsPanel>", sig: "cache? · caches? · enabled? · position? · shortcut?", desc: "The built-in panel: cache selector, overview cards, filtered event feed, entry table with value inspector, and a persistence tab with flush, hydrate and rotate. Renders a toggle button; defaultOpen starts expanded, maxEntries / maxEvents bound what it reads, and position picks the corner." },
+                      { name: "useDevtools(options?)", sig: "→ { caches, selected, snapshot, events, actions, … }", desc: "The headless store the panel itself uses. Returns the state plus attach, detach, select, refresh, commit and loadMore — the same primitives, for an app's own UI. Diffed by object identity, released cleanly on unmount so StrictMode remounts keep working." },
+                      { name: "commit(action)", sig: "apply → flush → refresh", desc: "The one seam every panel mutation goes through: apply the action, flush pending persistence writes, then re-read the page — so an edit you just made is never rendered from a stale disk page." },
+                      { name: "loadMore()", sig: "→ next page", desc: "Reads the next scan() page into the entry table, or re-reads the bounded entries() snapshot for adapters that implement no scan — a 100k-entry cache never becomes a 100k-row array in the UI." },
+                      { name: "actions", sig: "DevtoolsActions", desc: "The twelve headless actions below, as a plain object with no UI attached. Reads never move the counters; every mutation returns what the cache method returned, so a UI can report 'removed 12 entries' without re-reading." },
+                      { name: "isDevtoolsEnabled() / matchesShortcut()", sig: "production gate · shortcut", desc: "The gate a PROD build enforces unless enabled: true opts in — outside a bundler the panel treats the app as production rather than guessing. The declarative shortcut (default mod+shift+k: Meta on macOS, Control elsewhere) toggles the panel in development." },
+                      { name: "withConfirmation(fn, confirm?)", sig: "destructive → confirm", desc: "prune, clear and rotate confirm before they run; the confirm policy is a parameter, so a host app — or a test — can supply its own dialog instead of window.confirm. A server render never confirms and never runs the action." },
+                      { name: "Overview · Entries · Feed · PersistencePanel · SetForm", sig: "presentational exports + DEVTOOLS_CSS", desc: "The pieces the built-in panel is made of, exported so an app can restyle or rebuild the UI while keeping the same store, actions and safety boundaries." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-8 mb-3 text-foreground font-semibold">
+                    The twelve actions{" "}
+                    <span className="text-muted-foreground font-normal">
+                      — headless, tab-attributed, and each exercised in an example and covered by an
+                      integration test.
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[
+                      { name: "get / peek(key)", sig: "(key) => unknown", desc: "The live value under key — peek semantics, so reading from the panel never records a hit." },
+                      { name: "summary(key, options?)", sig: "(key, options?) => ValueSummary", desc: "The UI's read: bounded clone-or-describe with the shared redaction patterns; 'full' is the value editor's explicit opt-in." },
+                      { name: "set(key, value, options?)", sig: "(key, text, { parse, ttlMs, tags })", desc: "'auto' parses a complete JSON document and falls back to raw text; 'json' throws on invalid JSON with a message that says what to fix; 'text' never parses." },
+                      { name: "delete(key)", sig: "=> boolean", desc: "Removes one key — false when it was absent or already expired." },
+                      { name: "clear()", sig: "=> void", desc: "Empties the cache, confirming first. Memory only — pair with persistence.clear() for storage." },
+                      { name: "invalidateTags(...tags)", sig: "=> string[]", desc: "Removes every entry carrying any of the tags and returns the removed keys." },
+                      { name: "prune()", sig: "=> string[]", desc: "Drops every expired entry — confirming first — and returns what went." },
+                      { name: "touch(key, options?)", sig: "=> boolean", desc: "Renews recency and optionally the TTL of one key; false when it is gone." },
+                      { name: "resetStats()", sig: "=> void", desc: "Zeroes the cumulative counters without touching a single entry." },
+                      { name: "flush()", sig: "=> Promise<void>", desc: "Writes queued changes to storage now; rejects with one clear error when the cache has no persistence." },
+                      { name: "hydrate()", sig: "=> Promise<void>", desc: "Re-reads stored records into memory — a merge, not a replace." },
+                      { name: "rotate(generation)", sig: "=> Promise<void>", desc: "Rotates the persistence generation on logout/login — confirming first; queued writes from the old session are dropped." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    The entry table reads <code>scan()</code> pages through the store — metadata rows only,
+                    never a structured-cloned value — so opening a 100k-entry cache costs one bounded page
+                    instead of an array of every entry; adapters without <code>scan()</code> fall back to a
+                    bounded <code>entries()</code> snapshot under the same caps. On disk, the schema v2{" "}
+                    <code>tags</code> and <code>expiresAt</code> indexes answer prefix, tag and expiry
+                    filters with cursors — no <code>getAll()</code> anywhere on the read path, and v1 rows
+                    migrate in place when the database opens.
                   </p>
                 </section>
 
