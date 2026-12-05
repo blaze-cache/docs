@@ -52,9 +52,13 @@ function VersionLink({ to, active, children, isNew }: { to: string; active: bool
   )
 }
 
-/** Sidebar group heading for a nav id — '' when the item belongs to no group. */
+/** Sidebar group heading for a nav id — '' when the item belongs to no group.
+ *  Groups must form contiguous runs of the release's nav order, otherwise a heading
+ *  repeats: Core covers everything core through multi-tab, then the 0.5 beta's
+ *  devtools chapter gets its own heading before the benchmarks/adapters material. */
 function navGroup(id: string): string {
-  if (["core", "query", "devtools", "panel", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
+  if (["core", "query", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
+  if (["devtools", "panel", "crosstab"].includes(id)) return "Devtools"
   if (["rq", "swr", "axios", "fetch", "ky", "ofetch"].includes(id)) return "Adapters"
   if (id === "usage") return "Usage"
   if (["benchmarks", "examples", "repo"].includes(id)) return "Repo"
@@ -879,215 +883,6 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
-            {/* Devtools — the 0.5 beta's zero-cost observability section */}
-            {isBeta && (
-              <>
-                <section id="devtools" className="mb-20 scroll-mt-28">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Bug size={20} /></div>
-                    <h3 className="text-3xl font-bold font-mono tracking-tight">Devtools</h3>
-                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
-                  </div>
-                  <p className="text-muted-foreground mb-6 max-w-3xl">
-                    <code>@blaze-cache/devtools</code> observes a cache without instrumenting application
-                    code. Importing it costs nothing: only <code>attach()</code> subscribes, and{" "}
-                    <code>detach()</code> hands back the exact unsubscribe function so the core's opt-in
-                    drop log switches off again. Snapshots are versioned (<code>protocol: 1</code>), bounded,
-                    and built on demand — never on the hot path.
-                  </p>
-                  <Card className="border-border bg-card overflow-hidden">
-                    <CardHeader className="border-b border-border">
-                      <code className="font-mono text-sm text-flame">attach → snapshot / events / onEvent → detach</code>
-                    </CardHeader>
-                    <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{devtoolsExample}</code></pre><CopyButton text={devtoolsExample} />
-                    </CardContent>
-                  </Card>
-
-                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {[
-                      { name: "attach(cache, options?)", sig: "→ DevtoolsHandle", desc: "Registers one weak-reference handle with a wildcard listener. Idempotent only while options agree; re-attaching with different options throws." },
-                      { name: "handle.snapshot(options?)", sig: "→ versioned envelope", desc: "On-demand stats, size, capacity, keys, summarized entries, TTL/tags and persistence stats. maxEntries / maxValueBytes cap rows and bytes with explicit truncation markers." },
-                      { name: "handle.events() / onEvent(fn)", sig: "→ events / unsubscribe", desc: "A ring buffer (default 500) of the live feed plus subscriptions — no timers or polling; events arrive from the cache's own listener." },
-                      { name: "detach(handle | cache) / dispose()", sig: "→ number / void", desc: "Removes one handle or every attachment and restores the cache's prior drop-log state exactly." },
-                      { name: "list()", sig: "→ attachment[]", desc: "The live cacheId, clientId and label of every attached handle." },
-                      { name: "summarize(value, options?)", sig: "→ ValueSummary", desc: "Bounded, cycle-safe clone-or-describe walk. BigInt, Maps, hostile getters and deep nesting degrade to markers, never throw." },
-                      { name: "createEnvelope / isDevtoolsEnvelope", sig: "protocol: 1", desc: "The versioned { protocol, tabId, clientId, cacheId, ts, kind, payload } envelope shared by every transport." },
-                      { name: "label", sig: "string", desc: "A human label for the handle, carried through list() and snapshots." },
-                      { name: "redactKeys", sig: "readonly RegExp[]", desc: "Overrides the frozen @blaze-cache/core/shared patterns. Matching keys render as [redacted] at every level; a broken pattern fails closed." },
-                      { name: "valueMode", sig: "'summary' | 'full'", desc: "'summary' (default) summarizes values; 'full' is an explicit opt-in that still returns clones, never live references." },
-                      { name: "maxEvents", sig: "number = 500", desc: "Ring-buffer size for this handle's event feed." },
-                    ].map((o) => (
-                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
-                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
-                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
-                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="mt-6 max-w-3xl text-muted-foreground">
-                    Snapshots use the indexed <code>query()</code> API with caps when indexes are enabled,
-                    and fall back to a bounded full scan otherwise — so a cache created without indexes is
-                    still inspectable. The versioned envelope and the frozen redaction contract come from{" "}
-                    <code>@blaze-cache/core/shared</code>, which is wasm-free and safe to import on a server.
-                  </p>
-                </section>
-
-                <Separator className="my-16 bg-border" />
-              </>
-            )}
-
-            {/* React Panel — beta.2's in-app UI, tab-attributed actions and paged disk reads */}
-            {isBeta && (
-              <>
-                <section id="panel" className="mb-20 scroll-mt-28">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Component size={20} /></div>
-                    <h3 className="text-3xl font-bold font-mono tracking-tight">React Panel</h3>
-                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/devtools-react</code>
-                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
-                  </div>
-                  <p className="text-muted-foreground mb-6 max-w-3xl">
-                    The in-app panel over <code>@blaze-cache/devtools</code> — plus the headless{" "}
-                    <code>useDevtools()</code> hook for an app that wants its own UI. Neither registers a
-                    listener until a cache is attached, neither renders in a production build unless{" "}
-                    <code>enabled: true</code> says otherwise, and every mutation runs through the same
-                    internal path as an application write — so 0.4.0's multi-tab sync broadcasts a panel
-                    edit exactly like a local one, attributed to the tab that made it.
-                  </p>
-                  <Card className="border-border bg-card overflow-hidden">
-                    <CardHeader className="border-b border-border">
-                      <code className="font-mono text-sm text-flame">&lt;DevtoolsPanel /&gt; · useDevtools() · commit()</code>
-                    </CardHeader>
-                    <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{panelExample}</code></pre><CopyButton text={panelExample} />
-                    </CardContent>
-                  </Card>
-
-                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {[
-                      { name: "<DevtoolsPanel>", sig: "cache? · caches? · enabled? · position? · shortcut?", desc: "The built-in panel: cache selector, overview cards, filtered event feed, entry table with value inspector, and a persistence tab with flush, hydrate and rotate — plus the cross-tab tab list. Renders a toggle button; defaultOpen starts expanded, maxEntries / maxEvents bound what it reads, refreshMs sets the cadence (default 250 ms), and position picks the corner." },
-                      { name: "useDevtools(options?)", sig: "→ { caches, selected, snapshot, events, actions, … }", desc: "The headless store the panel itself uses. Returns the state plus attach, detach, select, refresh, commit and loadMore — the same primitives, for an app's own UI. Diffed by object identity, released cleanly on unmount so StrictMode remounts keep working." },
-                      { name: "commit(action)", sig: "apply → flush → refresh", desc: "The one seam every panel mutation goes through: apply the action, flush pending persistence writes, then re-read the page — so an edit you just made is never rendered from a stale disk page." },
-                      { name: "loadMore()", sig: "→ next page", desc: "Reads the next scan() page into the entry table, or re-reads the bounded entries() snapshot for adapters that implement no scan — a 100k-entry cache never becomes a 100k-row array in the UI." },
-                      { name: "actions", sig: "DevtoolsActions", desc: "The twelve headless actions below, as a plain object with no UI attached. Reads never move the counters; every mutation returns what the cache method returned, so a UI can report 'removed 12 entries' without re-reading." },
-                      { name: "isDevtoolsEnabled() / matchesShortcut()", sig: "production gate · shortcut", desc: "The gate a PROD build enforces unless enabled: true opts in — outside a bundler the panel treats the app as production rather than guessing. The declarative shortcut (default mod+shift+k: Meta on macOS, Control elsewhere) toggles the panel in development." },
-                      { name: "withConfirmation(fn, confirm?)", sig: "destructive → confirm", desc: "prune, clear and rotate confirm before they run; the confirm policy is a parameter, so a host app — or a test — can supply its own dialog instead of window.confirm. A server render never confirms and never runs the action." },
-                      { name: "Overview · Entries · Feed · PersistencePanel · SetForm", sig: "presentational exports + DEVTOOLS_CSS", desc: "The pieces the built-in panel is made of, exported so an app can restyle or rebuild the UI while keeping the same store, actions and safety boundaries." },
-                    ].map((o) => (
-                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
-                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
-                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
-                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="mt-8 mb-3 text-foreground font-semibold">
-                    The twelve actions{" "}
-                    <span className="text-muted-foreground font-normal">
-                      — headless, tab-attributed, and each exercised in an example and covered by an
-                      integration test.
-                    </span>
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {[
-                      { name: "get / peek(key)", sig: "(key) => unknown", desc: "The live value under key — peek semantics, so reading from the panel never records a hit." },
-                      { name: "summary(key, options?)", sig: "(key, options?) => ValueSummary", desc: "The UI's read: bounded clone-or-describe with the shared redaction patterns; 'full' is the value editor's explicit opt-in." },
-                      { name: "set(key, value, options?)", sig: "(key, text, { parse, ttlMs, tags })", desc: "'auto' parses a complete JSON document and falls back to raw text; 'json' throws on invalid JSON with a message that says what to fix; 'text' never parses." },
-                      { name: "delete(key)", sig: "=> boolean", desc: "Removes one key — false when it was absent or already expired." },
-                      { name: "clear()", sig: "=> void", desc: "Empties the cache, confirming first. Memory only — pair with persistence.clear() for storage." },
-                      { name: "invalidateTags(...tags)", sig: "=> string[]", desc: "Removes every entry carrying any of the tags and returns the removed keys." },
-                      { name: "prune()", sig: "=> string[]", desc: "Drops every expired entry — confirming first — and returns what went." },
-                      { name: "touch(key, options?)", sig: "=> boolean", desc: "Renews recency and optionally the TTL of one key; false when it is gone." },
-                      { name: "resetStats()", sig: "=> void", desc: "Zeroes the cumulative counters without touching a single entry." },
-                      { name: "flush()", sig: "=> Promise<void>", desc: "Writes queued changes to storage now; rejects with one clear error when the cache has no persistence." },
-                      { name: "hydrate()", sig: "=> Promise<void>", desc: "Re-reads stored records into memory — a merge, not a replace." },
-                      { name: "rotate(generation)", sig: "=> Promise<void>", desc: "Rotates the persistence generation on logout/login — confirming first; queued writes from the old session are dropped." },
-                    ].map((o) => (
-                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
-                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
-                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
-                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="mt-6 max-w-3xl text-muted-foreground">
-                    The entry table reads <code>scan()</code> pages through the store — metadata rows only,
-                    never a structured-cloned value — so opening a 100k-entry cache costs one bounded page
-                    instead of an array of every entry; adapters without <code>scan()</code> fall back to a
-                    bounded <code>entries()</code> snapshot under the same caps. On disk, the schema v2{" "}
-                    <code>tags</code> and <code>expiresAt</code> indexes answer prefix, tag and expiry
-                    filters with cursors — no <code>getAll()</code> anywhere on the read path, and v1 rows
-                    migrate in place when the database opens. Refreshes coalesce into one rebuild per
-                    250 ms window, the table renders only the visible rows of the current page, and
-                    value summaries build in idle slices — so a large cache stays interactive while the
-                    panel is open.
-                  </p>
-                </section>
-
-                <Separator className="my-16 bg-border" />
-              </>
-            )}
-
-            {/* Cross-tab aggregation — beta.3's multi-tab observability and transport seam */}
-            {isBeta && (
-              <>
-                <section id="crosstab" className="mb-20 scroll-mt-28">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Radio size={20} /></div>
-                    <h3 className="text-3xl font-bold font-mono tracking-tight">Cross-Tab</h3>
-                    <code className="font-mono text-sm text-muted-foreground">{"blaze-cache:devtools:{namespace}"}</code>
-                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
-                  </div>
-                  <p className="text-muted-foreground mb-6 max-w-3xl">
-                    One panel across every open tab. A dedicated BroadcastChannel per namespace —
-                    deliberately separate from 0.4.0's sync channel, so devtools traffic can never be
-                    mistaken for a mutation and disposing devtools never touches sync — carries three
-                    lifecycle messages: <code>hello</code>, <code>bye</code>, and a bounded{" "}
-                    <code>tab-state</code> summary republished on the refresh cadence. The panel
-                    renders a tab list with each open tab's cache snapshot, and every mutation stays
-                    attributed to the tab that made it.
-                  </p>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {[
-                      { name: "hello · bye · tab-state", sig: "lifecycle + bounded summaries", desc: "hello announces a tab's attached caches when the panel opens, bye removes it, and tab-state republishes a snapshot-shaped summary — metadata and value summaries only, never a raw value, so every message is interpretable without one." },
-                      { name: "maxTabs = 8", sig: "cap remote tabs", desc: "A hello beyond the cap is ignored with a visible 'N more tabs' note on the tab list, never queued — one noisy window cannot flood the panel." },
-                      { name: "targetTab?", sig: "addressed · broadcast (default)", desc: "The action envelope's additive optional field: an addressed action runs in the one tab that owns that cache; without it, every panel that owns the cache applies the broadcast locally." },
-                      { name: "stamp · HLC stale-drop", sig: "observe() / stale() · HlcOrder", desc: "An addressed action carries the sender's hybrid-logical-clock stamp. A receiver whose clock has advanced past it drops the action as stale — devtools can never create a stale write over 0.4.0's ordered sync." },
-                      { name: "DevtoolsTransport", sig: "post(env) · on(handler) → unsub · close()", desc: "The seam every message moves through: the in-page wiring is the default implementation and a typed postMessage stub sits beside it, so a future browser extension swaps transports without touching the store or the panel." },
-                      { name: "isSupportedEnvelope", sig: "protocol: 1", desc: "Unknown protocol versions and unknown kinds degrade to 'ignored', never throw — a mismatched peer cannot crash the channel, and no version bump was needed for targetTab." },
-                    ].map((o) => (
-                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
-                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
-                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
-                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="mt-6 max-w-3xl text-muted-foreground">
-                    Every message on the channel is interpretable without a value —{" "}
-                    <code>tab-state</code> carries metadata and summaries only, event relays stay
-                    key-level — so Stage 4's tiered mode can broadcast invalidations instead of
-                    payloads without changing this protocol. Incoming payloads are validated at the
-                    boundary (hostile shapes are dropped, never thrown), action stamps are
-                    sanity-checked before the logical clock observes them, and redaction is
-                    extend-only: your <code>redactKeys</code> patterns add to the frozen defaults
-                    rather than replacing them. A CI grep gate fails the build on any raw value
-                    logged, network call or eval sink in these packages — see{" "}
-                    <code>docs/security/devtools-threat-model.md</code> in the repo for the full
-                    threat model.
-                  </p>
-                </section>
-
-                <Separator className="my-16 bg-border" />
-              </>
-            )}
-
             {/* The frozen shared contract — the 0.5 beta's server-safe subpath */}
             {isBeta && (
               <>
@@ -1142,7 +937,9 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
-            {/* Persistence, wasm loading, storage, multi-tab and benchmarks — the 0.4 line's own sections */}
+            {/* Persistence, wasm loading, storage and multi-tab — the 0.4 line's own sections.
+                Benchmarks renders with the repo material below, so the sidebar's Core run
+                stays contiguous before the devtools chapter. */}
             {has040 && (
               <>
                 <section id="persistence" className="mb-20 scroll-mt-28">
@@ -1443,99 +1240,212 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                 </section>
 
                 <Separator className="my-16 bg-border" />
+              </>
+            )}
 
-                <section id="benchmarks" className="mb-20 scroll-mt-28">
+            {/* Devtools — the 0.5 beta's zero-cost observability section */}
+            {isBeta && (
+              <>
+                <section id="devtools" className="mb-20 scroll-mt-28">
                   <div className="flex items-center gap-3 mb-6">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Zap size={20} /></div>
-                    <h3 className="text-3xl font-bold font-mono tracking-tight">Benchmarks</h3>
-                    <Badge className="text-xs px-2 py-0.5">New in {newIn}</Badge>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Bug size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Devtools</h3>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
                   </div>
                   <p className="text-muted-foreground mb-6 max-w-3xl">
-                    Ten scenarios — fill, hit, miss, mixed, the <code>full-featured</code> headline,
-                    TTL churn, eviction pressure, tag invalidation, persistence flush and hydration —
-                    across five payload sizes (≤64 B → 1 MB) and both structured-cloneable objects
-                    and <code>Uint8Array</code>, in Node <em className="text-foreground not-italic font-medium">and</em>{" "}
-                    headless Chrome. Every adapter must produce deeply equal probe observations
-                    before timing starts; the reported number is a calibrated median with its spread.
-                    A separate <code>bench:framework</code> suite compares point operations against
-                    the real TanStack Query and SWR cache stores.
+                    <code>@blaze-cache/devtools</code> observes a cache without instrumenting application
+                    code. Importing it costs nothing: only <code>attach()</code> subscribes, and{" "}
+                    <code>detach()</code> hands back the exact unsubscribe function so the core's opt-in
+                    drop log switches off again. Snapshots are versioned (<code>protocol: 1</code>), bounded,
+                    and built on demand — never on the hot path.
                   </p>
                   <Card className="border-border bg-card overflow-hidden">
                     <CardHeader className="border-b border-border">
-                      <CardTitle className="font-mono text-sm text-flame">full-featured, small payload — ns/op, lower is better</CardTitle>
+                      <code className="font-mono text-sm text-flame">attach → snapshot / events / onEvent → detach</code>
                     </CardHeader>
-                    <CardContent className="pt-4">
-                      <table className="w-full text-sm text-muted-foreground">
-                        <thead><tr className="border-b border-border text-left"><th className="py-2">Adapter</th><th className="py-2 text-right">Node / object</th><th className="py-2 text-right">Browser / object</th></tr></thead>
-                        <tbody className="divide-y divide-border">
-                          <tr><td className="py-2">Map + LRU + TTL + tags</td><td className="py-2 text-right font-mono">211.2</td><td className="py-2 text-right font-mono">190.3</td></tr>
-                          <tr><td className="py-2">QuickLRU + tag index</td><td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-300">109.3</td><td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-300">88.2</td></tr>
-                          <tr><td className="py-2">lru-cache + tag index</td><td className="py-2 text-right font-mono">231.3</td><td className="py-2 text-right font-mono">100.0</td></tr>
-                          <tr><td className="py-2 font-semibold text-foreground">blaze-cache</td><td className="py-2 text-right font-mono font-semibold text-foreground">183.6</td><td className="py-2 text-right font-mono font-semibold text-foreground">208.6</td></tr>
-                        </tbody>
-                      </table>
-                      <p className="mt-4 text-xs text-muted-foreground">
-                        Feature-equivalent (mixed 90/10, no TTL or tags): blaze 119.3 Node / 113.4
-                        browser versus QuickLRU 73.9 / 66.2 and plain Map 52.6 / 42.7 — the comparison
-                        that matters when you do not need the features.
-                      </p>
+                    <CardContent className="pt-6 relative">
+                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{devtoolsExample}</code></pre><CopyButton text={devtoolsExample} />
                     </CardContent>
                   </Card>
-                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <Card className="border-border bg-card">
-                      <CardHeader><CardTitle className="text-base">No payload-size cliff</CardTitle></CardHeader>
-                      <CardContent className="space-y-2 text-sm text-muted-foreground">
-                        <p>A 16 000× increase from tiny to 1 MB moves a hot read by roughly 10–20 ns and a full-featured operation by 10–25 ns — inside the suite's spread. Values are held by reference, never serialised on the hot path.</p>
-                        <p className="font-mono text-xs">get-hit: 93 → 108 ns (Node), 86 → 90 ns (browser)<br />full-featured: 169 → 191 ns (Node), 184 → 193 ns (browser)</p>
-                      </CardContent>
-                    </Card>
-                    <Card className="border-border bg-card">
-                      <CardHeader><CardTitle className="text-base">Stage 4: write-path tuning</CardTitle></CardHeader>
-                      <CardContent className="space-y-2 text-sm text-muted-foreground">
-                        <p className="font-mono text-xs">full-featured: 175.3 → 171.4 ns Node (−2%)<br />full-featured: 190.1 → 182.8 ns browser (−4%)<br />fill: flat/slightly slower · get-hit: unchanged</p>
-                        <p>Tagged raw-key writes removed per-set key and tag allocations. The write-path premium against native LRU peers is real but small in absolute terms.</p>
-                      </CardContent>
-                    </Card>
-                  </div>
 
-                  <Card className="mt-6 border-border bg-card overflow-hidden">
-                    <CardHeader className="border-b border-border">
-                      <CardTitle className="font-mono text-sm text-flame">Framework cache stores — Node, ns/op (1 KB, capacity 10 000)</CardTitle>
-                      <CardDescription className="text-xs">pnpm bench:framework — point operations of the real TanStack Query and SWR stores.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="pt-4">
-                      <table className="w-full text-sm text-muted-foreground">
-                        <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Blaze</th><th className="py-2 text-right">TanStack Query</th><th className="py-2 text-right">SWR</th></tr></thead>
-                        <tbody className="divide-y divide-border">
-                          <tr><td className="py-2 font-mono text-xs">warm-hit</td><td className="py-2 text-right font-mono font-semibold text-foreground">40.5</td><td className="py-2 text-right font-mono">518.7</td><td className="py-2 text-right font-mono">11.9</td></tr>
-                          <tr><td className="py-2 font-mono text-xs">miss</td><td className="py-2 text-right font-mono font-semibold text-foreground">28.2</td><td className="py-2 text-right font-mono">504.9</td><td className="py-2 text-right font-mono">11.6</td></tr>
-                          <tr><td className="py-2 font-mono text-xs">write</td><td className="py-2 text-right font-mono font-semibold text-foreground">175.3</td><td className="py-2 text-right font-mono">1831.7</td><td className="py-2 text-right font-mono">130.8</td></tr>
-                          <tr><td className="py-2 font-mono text-xs">invalidate-by-key</td><td className="py-2 text-right font-mono font-semibold text-foreground">142.7</td><td className="py-2 text-right font-mono">1 427 377.4</td><td className="py-2 text-right font-mono">100.0</td></tr>
-                        </tbody>
-                      </table>
-                      <p className="mt-4 text-xs text-muted-foreground">
-                        These are different shapes of API doing different amounts of work — TanStack's
-                        numbers include query-key hashing and query-cache bookkeeping, and a real SWR
-                        app also pays key serialisation. This is <strong className="text-foreground">not</strong>{" "}
-                        the feature-equivalent table for the headline (that is the Map / QuickLRU /
-                        lru-cache comparison above); "faster than a framework cache store" is only a
-                        claim about the store's point operations.
-                      </p>
-                    </CardContent>
-                  </Card>
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "attach(cache, options?)", sig: "→ DevtoolsHandle", desc: "Registers one weak-reference handle with a wildcard listener. Idempotent only while options agree; re-attaching with different options throws." },
+                      { name: "handle.snapshot(options?)", sig: "→ versioned envelope", desc: "On-demand stats, size, capacity, keys, summarized entries, TTL/tags and persistence stats. maxEntries / maxValueBytes cap rows and bytes with explicit truncation markers." },
+                      { name: "handle.events() / onEvent(fn)", sig: "→ events / unsubscribe", desc: "A ring buffer (default 500) of the live feed plus subscriptions — no timers or polling; events arrive from the cache's own listener." },
+                      { name: "detach(handle | cache) / dispose()", sig: "→ number / void", desc: "Removes one handle or every attachment and restores the cache's prior drop-log state exactly." },
+                      { name: "list()", sig: "→ attachment[]", desc: "The live cacheId, clientId and label of every attached handle." },
+                      { name: "summarize(value, options?)", sig: "→ ValueSummary", desc: "Bounded, cycle-safe clone-or-describe walk. BigInt, Maps, hostile getters and deep nesting degrade to markers, never throw." },
+                      { name: "createEnvelope / isDevtoolsEnvelope", sig: "protocol: 1", desc: "The versioned { protocol, tabId, clientId, cacheId, ts, kind, payload } envelope shared by every transport." },
+                      { name: "label", sig: "string", desc: "A human label for the handle, carried through list() and snapshots." },
+                      { name: "redactKeys", sig: "readonly RegExp[]", desc: "Overrides the frozen @blaze-cache/core/shared patterns. Matching keys render as [redacted] at every level; a broken pattern fails closed." },
+                      { name: "valueMode", sig: "'summary' | 'full'", desc: "'summary' (default) summarizes values; 'full' is an explicit opt-in that still returns clones, never live references." },
+                      { name: "maxEvents", sig: "number = 500", desc: "Ring-buffer size for this handle's event feed." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
 
                   <p className="mt-6 max-w-3xl text-muted-foreground">
-                    <strong className="text-foreground">The honest caveat:</strong> the cost under
-                    test is the boundary crossing and bookkeeping, not object copying — that premise
-                    was disproven. Blaze replaces a stack of application code at roughly the same
-                    cost, beats it on Node reads, and pays a write-path premium against native LRU
-                    libraries. There is no unqualified "faster than JavaScript" claim. Full
-                    methodology, hardware, raw JSON and stage-by-stage deltas live in the repo's{" "}
-                    <a href="https://github.com/blaze-cache/blaze-cache/blob/main/docs/benchmarks/RESULTS.md" target="_blank" rel="noreferrer" className="text-flame underline underline-offset-4">published results</a>.
+                    Snapshots use the indexed <code>query()</code> API with caps when indexes are enabled,
+                    and fall back to a bounded full scan otherwise — so a cache created without indexes is
+                    still inspectable. The versioned envelope and the frozen redaction contract come from{" "}
+                    <code>@blaze-cache/core/shared</code>, which is wasm-free and safe to import on a server.
                   </p>
-                  <div className="mt-6 rounded-xl border border-border bg-card p-6 relative">
-                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{benchmarkExample}</code></pre><CopyButton text={benchmarkExample} />
+                </section>
+
+                <Separator className="my-16 bg-border" />
+              </>
+            )}
+
+            {/* React Panel — beta.2's in-app UI, tab-attributed actions and paged disk reads */}
+            {isBeta && (
+              <>
+                <section id="panel" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Component size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">React Panel</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/devtools-react</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
                   </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The in-app panel over <code>@blaze-cache/devtools</code> — plus the headless{" "}
+                    <code>useDevtools()</code> hook for an app that wants its own UI. Neither registers a
+                    listener until a cache is attached, neither renders in a production build unless{" "}
+                    <code>enabled: true</code> says otherwise, and every mutation runs through the same
+                    internal path as an application write — so 0.4.0's multi-tab sync broadcasts a panel
+                    edit exactly like a local one, attributed to the tab that made it.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">&lt;DevtoolsPanel /&gt; · useDevtools() · commit()</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{panelExample}</code></pre><CopyButton text={panelExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "<DevtoolsPanel>", sig: "cache? · caches? · enabled? · position? · shortcut?", desc: "The built-in panel: cache selector, overview cards, filtered event feed, entry table with value inspector, and a persistence tab with flush, hydrate and rotate — plus the cross-tab tab list. Renders a toggle button; defaultOpen starts expanded, maxEntries / maxEvents bound what it reads, refreshMs sets the cadence (default 250 ms), and position picks the corner." },
+                      { name: "useDevtools(options?)", sig: "→ { caches, selected, snapshot, events, actions, … }", desc: "The headless store the panel itself uses. Returns the state plus attach, detach, select, refresh, commit and loadMore — the same primitives, for an app's own UI. Diffed by object identity, released cleanly on unmount so StrictMode remounts keep working." },
+                      { name: "commit(action)", sig: "apply → flush → refresh", desc: "The one seam every panel mutation goes through: apply the action, flush pending persistence writes, then re-read the page — so an edit you just made is never rendered from a stale disk page." },
+                      { name: "loadMore()", sig: "→ next page", desc: "Reads the next scan() page into the entry table, or re-reads the bounded entries() snapshot for adapters that implement no scan — a 100k-entry cache never becomes a 100k-row array in the UI." },
+                      { name: "actions", sig: "DevtoolsActions", desc: "The twelve headless actions below, as a plain object with no UI attached. Reads never move the counters; every mutation returns what the cache method returned, so a UI can report 'removed 12 entries' without re-reading." },
+                      { name: "isDevtoolsEnabled() / matchesShortcut()", sig: "production gate · shortcut", desc: "The gate a PROD build enforces unless enabled: true opts in — outside a bundler the panel treats the app as production rather than guessing. The declarative shortcut (default mod+shift+k: Meta on macOS, Control elsewhere) toggles the panel in development." },
+                      { name: "withConfirmation(fn, confirm?)", sig: "destructive → confirm", desc: "prune, clear and rotate confirm before they run; the confirm policy is a parameter, so a host app — or a test — can supply its own dialog instead of window.confirm. A server render never confirms and never runs the action." },
+                      { name: "Overview · Entries · Feed · PersistencePanel · SetForm", sig: "presentational exports + DEVTOOLS_CSS", desc: "The pieces the built-in panel is made of, exported so an app can restyle or rebuild the UI while keeping the same store, actions and safety boundaries." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-8 mb-3 text-foreground font-semibold">
+                    The twelve actions{" "}
+                    <span className="text-muted-foreground font-normal">
+                      — headless, tab-attributed, and each exercised in an example and covered by an
+                      integration test.
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[
+                      { name: "get / peek(key)", sig: "(key) => unknown", desc: "The live value under key — peek semantics, so reading from the panel never records a hit." },
+                      { name: "summary(key, options?)", sig: "(key, options?) => ValueSummary", desc: "The UI's read: bounded clone-or-describe with the shared redaction patterns; 'full' is the value editor's explicit opt-in." },
+                      { name: "set(key, value, options?)", sig: "(key, text, { parse, ttlMs, tags })", desc: "'auto' parses a complete JSON document and falls back to raw text; 'json' throws on invalid JSON with a message that says what to fix; 'text' never parses." },
+                      { name: "delete(key)", sig: "=> boolean", desc: "Removes one key — false when it was absent or already expired." },
+                      { name: "clear()", sig: "=> void", desc: "Empties the cache, confirming first. Memory only — pair with persistence.clear() for storage." },
+                      { name: "invalidateTags(...tags)", sig: "=> string[]", desc: "Removes every entry carrying any of the tags and returns the removed keys." },
+                      { name: "prune()", sig: "=> string[]", desc: "Drops every expired entry — confirming first — and returns what went." },
+                      { name: "touch(key, options?)", sig: "=> boolean", desc: "Renews recency and optionally the TTL of one key; false when it is gone." },
+                      { name: "resetStats()", sig: "=> void", desc: "Zeroes the cumulative counters without touching a single entry." },
+                      { name: "flush()", sig: "=> Promise<void>", desc: "Writes queued changes to storage now; rejects with one clear error when the cache has no persistence." },
+                      { name: "hydrate()", sig: "=> Promise<void>", desc: "Re-reads stored records into memory — a merge, not a replace." },
+                      { name: "rotate(generation)", sig: "=> Promise<void>", desc: "Rotates the persistence generation on logout/login — confirming first; queued writes from the old session are dropped." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    The entry table reads <code>scan()</code> pages through the store — metadata rows only,
+                    never a structured-cloned value — so opening a 100k-entry cache costs one bounded page
+                    instead of an array of every entry; adapters without <code>scan()</code> fall back to a
+                    bounded <code>entries()</code> snapshot under the same caps. On disk, the schema v2{" "}
+                    <code>tags</code> and <code>expiresAt</code> indexes answer prefix, tag and expiry
+                    filters with cursors — no <code>getAll()</code> anywhere on the read path, and v1 rows
+                    migrate in place when the database opens. Refreshes coalesce into one rebuild per
+                    250 ms window, the table renders only the visible rows of the current page, and
+                    value summaries build in idle slices — so a large cache stays interactive while the
+                    panel is open.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+              </>
+            )}
+
+            {/* Cross-tab aggregation — beta.3's multi-tab observability and transport seam */}
+            {isBeta && (
+              <>
+                <section id="crosstab" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Radio size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Cross-Tab</h3>
+                    <code className="font-mono text-sm text-muted-foreground">{"blaze-cache:devtools:{namespace}"}</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    One panel across every open tab. A dedicated BroadcastChannel per namespace —
+                    deliberately separate from 0.4.0's sync channel, so devtools traffic can never be
+                    mistaken for a mutation and disposing devtools never touches sync — carries three
+                    lifecycle messages: <code>hello</code>, <code>bye</code>, and a bounded{" "}
+                    <code>tab-state</code> summary republished on the refresh cadence. The panel
+                    renders a tab list with each open tab's cache snapshot, and every mutation stays
+                    attributed to the tab that made it.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "hello · bye · tab-state", sig: "lifecycle + bounded summaries", desc: "hello announces a tab's attached caches when the panel opens, bye removes it, and tab-state republishes a snapshot-shaped summary — metadata and value summaries only, never a raw value, so every message is interpretable without one." },
+                      { name: "maxTabs = 8", sig: "cap remote tabs", desc: "A hello beyond the cap is ignored with a visible 'N more tabs' note on the tab list, never queued — one noisy window cannot flood the panel." },
+                      { name: "targetTab?", sig: "addressed · broadcast (default)", desc: "The action envelope's additive optional field: an addressed action runs in the one tab that owns that cache; without it, every panel that owns the cache applies the broadcast locally." },
+                      { name: "stamp · HLC stale-drop", sig: "observe() / stale() · HlcOrder", desc: "An addressed action carries the sender's hybrid-logical-clock stamp. A receiver whose clock has advanced past it drops the action as stale — devtools can never create a stale write over 0.4.0's ordered sync." },
+                      { name: "DevtoolsTransport", sig: "post(env) · on(handler) → unsub · close()", desc: "The seam every message moves through: the in-page wiring is the default implementation and a typed postMessage stub sits beside it, so a future browser extension swaps transports without touching the store or the panel." },
+                      { name: "isSupportedEnvelope", sig: "protocol: 1", desc: "Unknown protocol versions and unknown kinds degrade to 'ignored', never throw — a mismatched peer cannot crash the channel, and no version bump was needed for targetTab." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Every message on the channel is interpretable without a value —{" "}
+                    <code>tab-state</code> carries metadata and summaries only, event relays stay
+                    key-level — so Stage 4's tiered mode can broadcast invalidations instead of
+                    payloads without changing this protocol. Incoming payloads are validated at the
+                    boundary (hostile shapes are dropped, never thrown), action stamps are
+                    sanity-checked before the logical clock observes them, and redaction is
+                    extend-only: your <code>redactKeys</code> patterns add to the frozen defaults
+                    rather than replacing them. A CI grep gate fails the build on any raw value
+                    logged, network call or eval sink in these packages — see{" "}
+                    <code>docs/security/devtools-threat-model.md</code> in the repo for the full
+                    threat model.
+                  </p>
                 </section>
 
                 <Separator className="my-16 bg-border" />
@@ -2366,6 +2276,109 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
             </section>
 
             <Separator className="my-16 bg-border" />
+
+            {/* Benchmarks — the 0.4 line’s published numbers, next to the repo material
+                they link into. */}
+            {has040 && (
+              <>
+                <section id="benchmarks" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Zap size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Benchmarks</h3>
+                    <Badge className="text-xs px-2 py-0.5">New in {newIn}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    Ten scenarios — fill, hit, miss, mixed, the <code>full-featured</code> headline,
+                    TTL churn, eviction pressure, tag invalidation, persistence flush and hydration —
+                    across five payload sizes (≤64 B → 1 MB) and both structured-cloneable objects
+                    and <code>Uint8Array</code>, in Node <em className="text-foreground not-italic font-medium">and</em>{" "}
+                    headless Chrome. Every adapter must produce deeply equal probe observations
+                    before timing starts; the reported number is a calibrated median with its spread.
+                    A separate <code>bench:framework</code> suite compares point operations against
+                    the real TanStack Query and SWR cache stores.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <CardTitle className="font-mono text-sm text-flame">full-featured, small payload — ns/op, lower is better</CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                      <table className="w-full text-sm text-muted-foreground">
+                        <thead><tr className="border-b border-border text-left"><th className="py-2">Adapter</th><th className="py-2 text-right">Node / object</th><th className="py-2 text-right">Browser / object</th></tr></thead>
+                        <tbody className="divide-y divide-border">
+                          <tr><td className="py-2">Map + LRU + TTL + tags</td><td className="py-2 text-right font-mono">211.2</td><td className="py-2 text-right font-mono">190.3</td></tr>
+                          <tr><td className="py-2">QuickLRU + tag index</td><td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-300">109.3</td><td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-300">88.2</td></tr>
+                          <tr><td className="py-2">lru-cache + tag index</td><td className="py-2 text-right font-mono">231.3</td><td className="py-2 text-right font-mono">100.0</td></tr>
+                          <tr><td className="py-2 font-semibold text-foreground">blaze-cache</td><td className="py-2 text-right font-mono font-semibold text-foreground">183.6</td><td className="py-2 text-right font-mono font-semibold text-foreground">208.6</td></tr>
+                        </tbody>
+                      </table>
+                      <p className="mt-4 text-xs text-muted-foreground">
+                        Feature-equivalent (mixed 90/10, no TTL or tags): blaze 119.3 Node / 113.4
+                        browser versus QuickLRU 73.9 / 66.2 and plain Map 52.6 / 42.7 — the comparison
+                        that matters when you do not need the features.
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <Card className="border-border bg-card">
+                      <CardHeader><CardTitle className="text-base">No payload-size cliff</CardTitle></CardHeader>
+                      <CardContent className="space-y-2 text-sm text-muted-foreground">
+                        <p>A 16 000× increase from tiny to 1 MB moves a hot read by roughly 10–20 ns and a full-featured operation by 10–25 ns — inside the suite's spread. Values are held by reference, never serialised on the hot path.</p>
+                        <p className="font-mono text-xs">get-hit: 93 → 108 ns (Node), 86 → 90 ns (browser)<br />full-featured: 169 → 191 ns (Node), 184 → 193 ns (browser)</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border bg-card">
+                      <CardHeader><CardTitle className="text-base">Stage 4: write-path tuning</CardTitle></CardHeader>
+                      <CardContent className="space-y-2 text-sm text-muted-foreground">
+                        <p className="font-mono text-xs">full-featured: 175.3 → 171.4 ns Node (−2%)<br />full-featured: 190.1 → 182.8 ns browser (−4%)<br />fill: flat/slightly slower · get-hit: unchanged</p>
+                        <p>Tagged raw-key writes removed per-set key and tag allocations. The write-path premium against native LRU peers is real but small in absolute terms.</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <Card className="mt-6 border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <CardTitle className="font-mono text-sm text-flame">Framework cache stores — Node, ns/op (1 KB, capacity 10 000)</CardTitle>
+                      <CardDescription className="text-xs">pnpm bench:framework — point operations of the real TanStack Query and SWR stores.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                      <table className="w-full text-sm text-muted-foreground">
+                        <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Blaze</th><th className="py-2 text-right">TanStack Query</th><th className="py-2 text-right">SWR</th></tr></thead>
+                        <tbody className="divide-y divide-border">
+                          <tr><td className="py-2 font-mono text-xs">warm-hit</td><td className="py-2 text-right font-mono font-semibold text-foreground">40.5</td><td className="py-2 text-right font-mono">518.7</td><td className="py-2 text-right font-mono">11.9</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">miss</td><td className="py-2 text-right font-mono font-semibold text-foreground">28.2</td><td className="py-2 text-right font-mono">504.9</td><td className="py-2 text-right font-mono">11.6</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">write</td><td className="py-2 text-right font-mono font-semibold text-foreground">175.3</td><td className="py-2 text-right font-mono">1831.7</td><td className="py-2 text-right font-mono">130.8</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">invalidate-by-key</td><td className="py-2 text-right font-mono font-semibold text-foreground">142.7</td><td className="py-2 text-right font-mono">1 427 377.4</td><td className="py-2 text-right font-mono">100.0</td></tr>
+                        </tbody>
+                      </table>
+                      <p className="mt-4 text-xs text-muted-foreground">
+                        These are different shapes of API doing different amounts of work — TanStack's
+                        numbers include query-key hashing and query-cache bookkeeping, and a real SWR
+                        app also pays key serialisation. This is <strong className="text-foreground">not</strong>{" "}
+                        the feature-equivalent table for the headline (that is the Map / QuickLRU /
+                        lru-cache comparison above); "faster than a framework cache store" is only a
+                        claim about the store's point operations.
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    <strong className="text-foreground">The honest caveat:</strong> the cost under
+                    test is the boundary crossing and bookkeeping, not object copying — that premise
+                    was disproven. Blaze replaces a stack of application code at roughly the same
+                    cost, beats it on Node reads, and pays a write-path premium against native LRU
+                    libraries. There is no unqualified "faster than JavaScript" claim. Full
+                    methodology, hardware, raw JSON and stage-by-stage deltas live in the repo's{" "}
+                    <a href="https://github.com/blaze-cache/blaze-cache/blob/main/docs/benchmarks/RESULTS.md" target="_blank" rel="noreferrer" className="text-flame underline underline-offset-4">published results</a>.
+                  </p>
+                  <div className="mt-6 rounded-xl border border-border bg-card p-6 relative">
+                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{benchmarkExample}</code></pre><CopyButton text={benchmarkExample} />
+                  </div>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+              </>
+            )}
+
 
             {/* Repo & Development */}
             <section id="repo" className="mb-20 scroll-mt-28">

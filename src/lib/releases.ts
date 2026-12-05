@@ -43,8 +43,9 @@ const NAV_LEGACY: NavItem[] = NAV_CURRENT.filter((n) => n.id !== "ky");
 
 /**
  * The 0.4.0 stable nav inserts everything the 0.4 line added — persistence, wasm loading,
- * storage/memory modes, multi-tab sync and benchmarks after the core material, plus the
- * ofetch adapter with the other adapters — and keeps every section the previous line had.
+ * storage/memory modes and multi-tab sync after the core material, plus the ofetch adapter
+ * with the other adapters — and keeps every section the previous line had. Benchmarks sits
+ * with Examples and Repo so every sidebar group forms one contiguous run.
  */
 const NAV_040: NavItem[] = [
   ...NAV_CURRENT.slice(0, 4), // overview … core (events render beneath it)
@@ -52,22 +53,28 @@ const NAV_040: NavItem[] = [
   { id: "wasm", label: "Wasm Loading" },
   { id: "storage", label: "Storage & Memory" },
   { id: "multitab", label: "Multi-Tab" },
-  { id: "benchmarks", label: "Benchmarks" },
   ...NAV_CURRENT.slice(4, 7), // axios, fetch, ky
   { id: "ofetch", label: "Ofetch" },
-  ...NAV_CURRENT.slice(7), // react-query … repo
+  ...NAV_CURRENT.slice(7, 14), // react-query … philosophy
+  ...NAV_CURRENT.slice(14, 15), // examples
+  { id: "benchmarks", label: "Benchmarks" },
+  ...NAV_CURRENT.slice(15), // repo
 ];
 
-/** The 0.5 beta inserts its typed query section right after the core material, then the
- *  devtools sections beta.1–beta.3 added: headless observability, the panel, cross-tab. */
+/** The 0.5 beta inserts its typed query and shared-contract sections right after the
+ *  core material so the Core group stays contiguous, then the devtools sections
+ *  beta.1–beta.3 added (headless observability, the panel, cross-tab) run together as
+ *  their own sidebar group between multi-tab and the adapters.
+ */
 const NAV_BETA: NavItem[] = [
   ...NAV_040.slice(0, 4), // overview … core (events render beneath it)
   { id: "query", label: "Typed Query API" },
+  { id: "shared", label: "Shared Contract" },
+  ...NAV_040.slice(4, 8), // persistence … multitab
   { id: "devtools", label: "Devtools" },
   { id: "panel", label: "React Panel" },
   { id: "crosstab", label: "Cross-Tab" },
-  { id: "shared", label: "Shared Contract" },
-  ...NAV_040.slice(4), // persistence … repo
+  ...NAV_040.slice(8), // benchmarks … repo
 ];
 
 const CORE_METHODS: MethodInfo[] = [
