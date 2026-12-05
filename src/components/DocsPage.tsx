@@ -967,7 +967,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
 
                   <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
                     {[
-                      { name: "<DevtoolsPanel>", sig: "cache? · caches? · enabled? · position? · shortcut?", desc: "The built-in panel: cache selector, overview cards, filtered event feed, entry table with value inspector, and a persistence tab with flush, hydrate and rotate. Renders a toggle button; defaultOpen starts expanded, maxEntries / maxEvents bound what it reads, and position picks the corner." },
+                      { name: "<DevtoolsPanel>", sig: "cache? · caches? · enabled? · position? · shortcut?", desc: "The built-in panel: cache selector, overview cards, filtered event feed, entry table with value inspector, and a persistence tab with flush, hydrate and rotate — plus the cross-tab tab list. Renders a toggle button; defaultOpen starts expanded, maxEntries / maxEvents bound what it reads, refreshMs sets the cadence (default 250 ms), and position picks the corner." },
                       { name: "useDevtools(options?)", sig: "→ { caches, selected, snapshot, events, actions, … }", desc: "The headless store the panel itself uses. Returns the state plus attach, detach, select, refresh, commit and loadMore — the same primitives, for an app's own UI. Diffed by object identity, released cleanly on unmount so StrictMode remounts keep working." },
                       { name: "commit(action)", sig: "apply → flush → refresh", desc: "The one seam every panel mutation goes through: apply the action, flush pending persistence writes, then re-read the page — so an edit you just made is never rendered from a stale disk page." },
                       { name: "loadMore()", sig: "→ next page", desc: "Reads the next scan() page into the entry table, or re-reads the bounded entries() snapshot for adapters that implement no scan — a 100k-entry cache never becomes a 100k-row array in the UI." },
@@ -1021,7 +1021,66 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     bounded <code>entries()</code> snapshot under the same caps. On disk, the schema v2{" "}
                     <code>tags</code> and <code>expiresAt</code> indexes answer prefix, tag and expiry
                     filters with cursors — no <code>getAll()</code> anywhere on the read path, and v1 rows
-                    migrate in place when the database opens.
+                    migrate in place when the database opens. Refreshes coalesce into one rebuild per
+                    250 ms window, the table renders only the visible rows of the current page, and
+                    value summaries build in idle slices — so a large cache stays interactive while the
+                    panel is open.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+              </>
+            )}
+
+            {/* Cross-tab aggregation — beta.3's multi-tab observability and transport seam */}
+            {isBeta && (
+              <>
+                <section id="crosstab" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Radio size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Cross-Tab</h3>
+                    <code className="font-mono text-sm text-muted-foreground">{"blaze-cache:devtools:{namespace}"}</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    One panel across every open tab. A dedicated BroadcastChannel per namespace —
+                    deliberately separate from 0.4.0's sync channel, so devtools traffic can never be
+                    mistaken for a mutation and disposing devtools never touches sync — carries three
+                    lifecycle messages: <code>hello</code>, <code>bye</code>, and a bounded{" "}
+                    <code>tab-state</code> summary republished on the refresh cadence. The panel
+                    renders a tab list with each open tab's cache snapshot, and every mutation stays
+                    attributed to the tab that made it.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "hello · bye · tab-state", sig: "lifecycle + bounded summaries", desc: "hello announces a tab's attached caches when the panel opens, bye removes it, and tab-state republishes a snapshot-shaped summary — metadata and value summaries only, never a raw value, so every message is interpretable without one." },
+                      { name: "maxTabs = 8", sig: "cap remote tabs", desc: "A hello beyond the cap is ignored with a visible 'N more tabs' note on the tab list, never queued — one noisy window cannot flood the panel." },
+                      { name: "targetTab?", sig: "addressed · broadcast (default)", desc: "The action envelope's additive optional field: an addressed action runs in the one tab that owns that cache; without it, every panel that owns the cache applies the broadcast locally." },
+                      { name: "stamp · HLC stale-drop", sig: "observe() / stale() · HlcOrder", desc: "An addressed action carries the sender's hybrid-logical-clock stamp. A receiver whose clock has advanced past it drops the action as stale — devtools can never create a stale write over 0.4.0's ordered sync." },
+                      { name: "DevtoolsTransport", sig: "post(env) · on(handler) → unsub · close()", desc: "The seam every message moves through: the in-page wiring is the default implementation and a typed postMessage stub sits beside it, so a future browser extension swaps transports without touching the store or the panel." },
+                      { name: "isSupportedEnvelope", sig: "protocol: 1", desc: "Unknown protocol versions and unknown kinds degrade to 'ignored', never throw — a mismatched peer cannot crash the channel, and no version bump was needed for targetTab." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Every message on the channel is interpretable without a value —{" "}
+                    <code>tab-state</code> carries metadata and summaries only, event relays stay
+                    key-level — so Stage 4's tiered mode can broadcast invalidations instead of
+                    payloads without changing this protocol. Incoming payloads are validated at the
+                    boundary (hostile shapes are dropped, never thrown), action stamps are
+                    sanity-checked before the logical clock observes them, and redaction is
+                    extend-only: your <code>redactKeys</code> patterns add to the frozen defaults
+                    rather than replacing them. A CI grep gate fails the build on any raw value
+                    logged, network call or eval sink in these packages — see{" "}
+                    <code>docs/security/devtools-threat-model.md</code> in the repo for the full
+                    threat model.
                   </p>
                 </section>
 
