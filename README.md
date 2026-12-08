@@ -18,7 +18,7 @@ Built with:
 - Interactive scroll-tracking indicator (dots highlight active section)
 - Mobile drawer navigation
 - Copy-to-clipboard buttons on all code snippets
-- Sections: Overview, What's New, Installation, Core API, Events (plus subscriptions on 0.4), Typed Query API (beta only), Devtools (beta only), React Panel (beta only), Shared Contract (beta only), Persistence, Wasm Loading, Storage & Memory, Multi-Tab Sync, Benchmarks, Axios Adapter, Fetch Adapter, Ky Adapter, Ofetch Adapter, React Query, SWR, Usage, Architecture (animated SVG), Problems Solved, Philosophy, Repo & Development
+- Sections: Overview, What's New, Installation, Core API, Events (plus subscriptions on 0.4), Typed Query API (beta only), Devtools (beta only), React Panel (beta only), Shared Contract (beta only), Persistence, Wasm Loading, Storage & Memory, Multi-Tab Sync, Benchmarks, Axios Adapter, Fetch Adapter, Ky Adapter, Ofetch Adapter, React Query, SWR, Usage, Advanced (grouped techniques for the core and its adapters), Architecture (animated SVG), Problems Solved, Philosophy, Repo & Development
 
 ## Updating a release
 

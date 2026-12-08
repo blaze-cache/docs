@@ -55,7 +55,9 @@ const NAV_040: NavItem[] = [
   { id: "multitab", label: "Multi-Tab" },
   ...NAV_CURRENT.slice(4, 7), // axios, fetch, ky
   { id: "ofetch", label: "Ofetch" },
-  ...NAV_CURRENT.slice(7, 14), // react-query … philosophy
+  ...NAV_CURRENT.slice(7, 10), // react-query … usage
+  { id: "advanced", label: "Advanced" },
+  ...NAV_CURRENT.slice(10, 14), // architecture … philosophy
   ...NAV_CURRENT.slice(14, 15), // examples
   { id: "benchmarks", label: "Benchmarks" },
   ...NAV_CURRENT.slice(15), // repo

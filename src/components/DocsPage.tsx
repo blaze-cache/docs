@@ -38,18 +38,72 @@ const KIND_CLS: Record<string, string> = {
 const COMMIT_BASE = "https://github.com/blaze-cache/blaze-cache/commit/"
 
 /**
- * Advanced examples: whole approaches rather than one API call, using the core alone or
- * with its adapters. `min` gates each card to the release line that ships it: "040" for
- * the 0.4 line (every current release), "beta" for 0.5.0-beta additions.
+ * Advanced techniques: complete approaches rather than one API call, using the core alone
+ * or with its adapters. `min` gates each entry to the release line that ships it: "040"
+ * for the 0.4 line (every current release), "beta" for 0.5.0-beta additions.
  */
-type AdvancedExample = { title: string; desc: string; min: "040" | "beta"; code: string }
+type Technique = { title: string; when: string; code: string; min: "040" | "beta" }
+type TechniqueGroup = { title: string; blurb: string; items: Technique[] }
 
-const ADVANCED_EXAMPLES: AdvancedExample[] = [
+const ADVANCED_TECHNIQUES: TechniqueGroup[] = [
   {
-    title: "One cache, every adapter",
-    desc: "One instance for the whole app: capacity, stats, tags and the persistence flush are a single pool.",
-    min: "040",
-    code: `import { createCache } from '@blaze-cache/core';
+    title: "HTTP caching strategies",
+    blurb: "The fetch wrapper's per-request controls: cache the read, purge after the write, paint stale and refresh behind it.",
+    items: [
+      {
+        title: "Cache the read, purge after the write",
+        when: "A mutation invalidates a known family of GETs.",
+        min: "040",
+        code: `const fetch = createBlazeFetch(cache, { ttlMs: 30_000, varyHeaders: ['Authorization'] });
+
+await fetch('/api/todos'); // HIT or MISS, stored for 30 s
+
+// The mutation's response is never cached, but its tags are purged after it lands.
+await fetch('/api/todos', {
+  method: 'POST',
+  body: JSON.stringify(todo),
+  blazeCache: { invalidateTags: ['todos'] },
+});
+
+// Per call: bypass the read and the write, or refresh and rewrite the entry.
+await fetch('/api/me', { blazeCache: false });
+await fetch('/api/feed', { blazeCache: { forceRefresh: true } });`,
+      },
+      {
+        title: "Paint stale, refresh behind it",
+        when: "Latency matters more than freshness, and a refetch is cheap.",
+        min: "040",
+        code: `const fetch = createBlazeFetch(cache, { ttlMs: 10_000, staleWhileRevalidate: 30_000 });
+
+const response = await fetch('/api/feed');
+response.headers.get('x-blaze-cache'); // 'HIT' | 'STALE' | 'MISS'
+
+// STALE is served immediately while the background refresh rewrites the entry.
+// A caller that merely noticed the staleness and aborted cannot kill that refresh.`,
+      },
+      {
+        title: "One tag, every integration",
+        when: "A domain purge should span axios, fetch, SWR and React Query at once.",
+        min: "040",
+        code: `// Integration tags keep a purge scoped; a domain tag spans every store.
+cache.invalidateTags('axios'); // only axios's records
+cache.invalidateTags('todos'); // every integration that wrote the tag
+
+// From outside a request, the fetch adapter exposes the same drop:
+import { invalidateCacheTags } from '@blaze-cache/fetch';
+invalidateCacheTags(cache, 'todos');`,
+      },
+    ],
+  },
+  {
+    title: "Composition",
+    blurb: "One instance for the app, with each integration staying in its own lane.",
+    items: [
+      {
+        title: "One cache, every adapter",
+        when: "You want one capacity, one tag namespace and one persistence flush.",
+        min: "040",
+        code: `import { createCache } from '@blaze-cache/core';
 import { installBlazeCache } from '@blaze-cache/axios';
 import { createBlazeFetch } from '@blaze-cache/fetch';
 import { createBlazeKy } from '@blaze-cache/ky';
@@ -61,38 +115,35 @@ const cache = await createCache({ capacity: 2000, persistence: { namespace: 'app
 installBlazeCache(axios.create(), { cache });          // axios adapter
 const fetch = createBlazeFetch(cache);                 // drop-in fetch()
 const api = createBlazeKy(cache, { ttlMs: 30_000 });   // ky helper
-const queryClient = createBlazeQueryClient({ cache }); // TanStack Query mirror
+const queryClient = createBlazeQueryClient({ cache }); // TanStack Query mirror`,
+      },
+      {
+        title: "Mirror a framework, purge only its records",
+        when: "React Query or SWR owns the data, but you want cross-frame persistence and purging.",
+        min: "040",
+        code: `import { createBlazeQueryClient, invalidateBlazeQueries } from '@blaze-cache/react-query';
+import { blazeSWRMiddleware } from '@blaze-cache/swr';
 
-cache.invalidateTags('axios'); // integration tag: only axios's records
-cache.invalidateTags('todos'); // domain tag: every integration that wrote it`,
+const cache = await createCache({ capacity: 2000 });
+const queryClient = createBlazeQueryClient({ cache });
+const swrOptions = { provider: () => new Map(), use: [blazeSWRMiddleware({ cache })] };
+
+// Shape-aware: purges only the mirror records carrying the tag…
+invalidateBlazeQueries(cache, queryClient, { tags: ['todos'] });
+// …while a direct core purge spans every integration wearing it.
+cache.invalidateTags('todos');`,
+      },
+    ],
   },
   {
-    title: "Per-request cache controls",
-    desc: "A wrapper's defaults are overridable per call: bypass, force a refresh, or purge after a mutation.",
-    min: "040",
-    code: `const fetch = createBlazeFetch(cache, {
-  ttlMs: 30_000,
-  varyHeaders: ['Authorization'],
-});
-
-await fetch('/api/me');                        // HIT or MISS, stored for 30 s
-await fetch('/api/me', { blazeCache: false }); // bypass the read AND the write
-
-// skip the read; the fresh response still replaces the entry
-await fetch('/api/feed', { blazeCache: { forceRefresh: true } });
-
-// a mutation: its response is never cached, but the tags are purged after it lands
-await fetch('/api/todos', {
-  method: 'POST',
-  body: JSON.stringify(todo),
-  blazeCache: { invalidateTags: ['todos'] },
-});`,
-  },
-  {
-    title: "Reactive UI from the core",
-    desc: "Value-oriented subscriptions that never wake on reads: a key, a list of keys, or a tag.",
-    min: "040",
-    code: `const cache = await createCache({ capacity: 500 });
+    title: "Reactivity",
+    blurb: "Push updates to the UI instead of polling the cache.",
+    items: [
+      {
+        title: "Subscribe to what the UI renders",
+        when: "A component should re-render on a key, a list of keys, or a tag.",
+        min: "040",
+        code: `const cache = await createCache({ capacity: 500 });
 
 // One key: the current value on every change; undefined after a removal.
 const stopKey = cache.subscribe('user:42', (value, change) => render(change.type, value));
@@ -104,36 +155,57 @@ const stopMany = cache.subscribeMany(['user:42', 'user:43'], (key, value) => pat
 const stopTag = cache.subscribeTag('user', ({ tag, keys, change }) => rerenderList(tag, keys));
 
 stopKey(); stopMany(); stopTag(); // idempotent, even from inside a listener`,
+      },
+      {
+        title: "React to evictions and expiries",
+        when: "Work follows entries leaving the cache, not entering it.",
+        min: "040",
+        code: `// The Rust core records drops only while somebody listens: free when unused.
+cache.on('evict', ({ key, value }) => persistLater(key, value));
+cache.on('expire', (event) => removeFromUi(event.key));
+
+cache.once('clear', () => resetUi()); // fires once, then unsubscribes
+cache.off('evict');                  // bulk removal`,
+      },
+    ],
   },
   {
-    title: "Zero-copy bytes for binary payloads",
-    desc: "Store a Uint8Array once in the Wasm arena; reads hand back a view, or an owned copy when you must keep it.",
-    min: "040",
-    code: `const cache = await createCache({ capacity: 100 });
-
-cache.setBytes('avatar:42', new Uint8Array(await blob.arrayBuffer()), { ttlMs: 60_000 });
-
-const view = cache.getBytes('avatar:42');     // zero-copy view into Wasm memory
-const copy = cache.getBytesCopy('avatar:42'); // owned snapshot — safe to keep
-// The view stays valid only until the next allocation or a memory.grow detaches it.`,
-  },
-  {
-    title: "Persistence as a session boundary",
-    desc: "Fold the account into the generation: login or logout drops the previous session's queued and in-flight writes.",
-    min: "040",
-    code: `// login
+    title: "Persistence and offline",
+    blurb: "From write-through storage to a disk-first working set.",
+    items: [
+      {
+        title: "Persistence as a session boundary",
+        when: "Login or logout must never replay the previous account's rows.",
+        min: "040",
+        code: `// login
 await cache.persistence.rotate(\`user:\${userId}\`);
 await cache.persistence.hydrate(); // pull the new account's rows in
 
 // logout
 await cache.persistence.rotate(''); // back to the anonymous bucket
 cache.clear();                     // memory is the caller's to drop`,
-  },
-  {
-    title: "Tiered offline storage",
-    desc: "Disk is the source of truth: hydrate metadata only, read values on demand, and keep memory inside a budget.",
-    min: "beta",
-    code: `const cache = await createCache({
+      },
+      {
+        title: "A custom adapter that never lies",
+        when: "Your storage is not IndexedDB, but you still want reconciliation and batching.",
+        min: "040",
+        code: `const adapter: CachePersistence = {
+  load: () => idb.all(),
+  save: (records) => idb.put(records),
+  remove: (keys) => idb.delete(keys),
+  clear: () => idb.clear(),
+  keys: () => idb.keys(),                // reconciliation: rows the core dropped on its own
+  write: (ops) => idb.transaction(ops),  // one batch, one transaction
+  rotate: (generation) => idb.useBucket(generation),
+  close: () => idb.close(),
+};
+const cache = await createCache({ persistence: { adapter } });`,
+      },
+      {
+        title: "Tiered storage: disk as the source of truth",
+        when: "The dataset is larger than memory, and a cold start must stay cheap.",
+        min: "beta",
+        code: `const cache = await createCache({
   capacity: 1000,
   persistence: {
     namespace: 'app',
@@ -144,28 +216,105 @@ cache.clear();                     // memory is the caller's to drop`,
 });
 
 const profile = await cache.getAsync(\`user:\${id}\`); // wasm miss → disk → admit
-const page = await cache.queryAsync({ prefix: 'user:', limit: 50 });
+const page = await cache.queryAsync({ prefix: 'user:', limit: 50 });`,
+      },
+      {
+        title: "Survive quota pressure",
+        when: "The origin is full, and a full quota should not silently disable storage.",
+        min: "beta",
+        code: `const cache = await createCache({
+  persistence: { tiered: true, maxDiskBytes: 256 * 1024 * 1024 },
+});
 
-await cache.persistence.persist();                   // true | false | null
-const estimate = await cache.persistence.estimate(); // { usage, quota } | null`,
+// Ask the browser to protect this origin; it may refuse, so ask from a user gesture.
+if ((await cache.persistence.persist()) !== true) showStorageBanner();
+const { usage, quota } = (await cache.persistence.estimate()) ?? {};
+
+// A QuotaExceededError reclaims expired rows first, then the oldest, and retries;
+// only an unrecoverable quota degrades to memory-only (keeping every value in memory).`,
+      },
+    ],
   },
   {
-    title: "Cursor-paged typed queries",
-    desc: "The opaque cursor survives deletion of its anchor key, so a page loop stays correct under mutation.",
-    min: "beta",
-    code: `let cursor: string | undefined;
+    title: "Memory and payloads",
+    blurb: "Match how values are stored to what they are.",
+    items: [
+      {
+        title: "Zero-copy bytes for binary payloads",
+        when: "Images, fonts, WASM modules, decrypted blobs.",
+        min: "040",
+        code: `const cache = await createCache({ capacity: 100 });
+
+cache.setBytes('avatar:42', new Uint8Array(await blob.arrayBuffer()), { ttlMs: 60_000 });
+
+const view = cache.getBytes('avatar:42');     // zero-copy view into Wasm memory
+const copy = cache.getBytesCopy('avatar:42'); // owned snapshot — safe to keep
+// The view stays valid only until the next allocation or a memory.grow detaches it.`,
+      },
+      {
+        title: "JS-authoritative storage for hot values",
+        when: "Values are JS objects you also need by reference elsewhere.",
+        min: "040",
+        code: `const cache = await createCache({ capacity: 1000, storage: 'js' });
+
+// Wasm keeps keys, TTL, tags and stable ids; the value stays a JS reference.
+cache.set('user:42', user);
+cache.get('user:42'); // Wasm hit by id, then Map.get`,
+      },
+      {
+        title: "Budget memory with maxBytes and sizeHint",
+        when: "Tiered mode must stay inside a byte budget, not just an entry count.",
+        min: "beta",
+        code: `const cache = await createCache({
+  persistence: { tiered: true, maxBytes: 32 * 1024 * 1024 },
+});
+
+// JS object sizes are not observable — opaque values need an explicit hint.
+cache.set('doc:1', bigObject, { sizeHint: 1_500_000 });
+// A dirty value is flushed before eviction can drop it: the budget never loses data.`,
+      },
+    ],
+  },
+  {
+    title: "Querying",
+    blurb: "The typed query API, against memory or against disk.",
+    items: [
+      {
+        title: "Cursor paging that survives mutation",
+        when: "Rendering a large filtered set a page at a time.",
+        min: "beta",
+        code: `let cursor: string | undefined;
 for (;;) {
   const page = cache.query({ tags: { any: ['user'] }, limit: 25, cursor });
   for (const row of page.items) render(row.key);
   if (page.nextCursor === null) break;
-  cursor = page.nextCursor;
+  cursor = page.nextCursor; // survives deletion of the anchor key
 }`,
+      },
+      {
+        title: "Read disk metadata with queryAsync",
+        when: "Tiered mode, and the page is not resident in memory.",
+        min: "beta",
+        code: `const page = await cache.queryAsync({ prefix: 'user:', limit: 50, withTotal: true });
+for (const row of page.items) render(row.key); // metadata only
+
+// Values, one page at a time, inside the working set:
+const withValues = await cache.queryAsync({
+  prefix: 'user:', limit: 50, includeValues: true,
+  maxEntries: 50, maxValueBytes: 64 * 1024,
+});`,
+      },
+    ],
   },
   {
-    title: "Devtools as an automation surface",
-    desc: "The panel's action layer is headless: mutate, purge and flush with no UI attached.",
-    min: "beta",
-    code: `import { attach, createActions } from '@blaze-cache/devtools';
+    title: "Operations",
+    blurb: "Automating what the panel does by hand.",
+    items: [
+      {
+        title: "Devtools as an automation surface",
+        when: "Scripts, e2e tests or a custom admin UI need cache mutations without a panel.",
+        min: "beta",
+        code: `import { attach, createActions } from '@blaze-cache/devtools';
 
 const handle = attach(cache, { label: 'app' });
 const actions = createActions(cache);
@@ -175,6 +324,8 @@ actions.invalidateTags('flags');
 await actions.flush();
 
 handle.dispose();`,
+      },
+    ],
   },
 ]
 
@@ -201,7 +352,7 @@ function navGroup(id: string): string {
   if (["core", "query", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
   if (["devtools", "panel", "crosstab"].includes(id)) return "Devtools"
   if (["rq", "swr", "axios", "fetch", "ky", "ofetch"].includes(id)) return "Adapters"
-  if (id === "usage") return "Usage"
+  if (id === "usage" || id === "advanced") return "Usage"
   if (["benchmarks", "examples", "repo"].includes(id)) return "Repo"
   return ""
 }
@@ -2366,6 +2517,50 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
 
             <Separator className="my-16 bg-border" />
 
+            {/* Advanced techniques — complete approaches, grouped, gated per release */}
+            {has040 && (
+              <section id="advanced" className="mb-20 scroll-mt-28">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Sparkles size={20} /></div>
+                  <h3 className="text-3xl font-bold font-mono tracking-tight">Advanced</h3>
+                  <Badge className="text-xs px-2 py-0.5">Techniques</Badge>
+                </div>
+                <p className="mb-8 max-w-3xl text-muted-foreground">
+                  Complete approaches rather than single calls: the core on its own, or the core
+                  with its adapters. Each technique says when it pays, and is gated to the release
+                  that ships the APIs it uses.
+                </p>
+                <div className="space-y-12">
+                  {ADVANCED_TECHNIQUES.map((group) => {
+                    const items = group.items.filter((item) => (item.min === "beta" ? isBeta : has040))
+                    if (items.length === 0) return null
+                    return (
+                      <div key={group.title}>
+                        <h4 className="mb-1 text-xl font-bold font-mono tracking-tight">{group.title}</h4>
+                        <p className="mb-4 max-w-3xl text-sm text-muted-foreground">{group.blurb}</p>
+                        <div className="grid grid-cols-1 gap-4">
+                          {items.map((item) => (
+                            <Card key={item.title} className="border-border bg-card overflow-hidden">
+                              <CardHeader className="border-b border-border">
+                                <CardTitle className="font-mono text-base">{item.title}</CardTitle>
+                                <CardDescription>{item.when}</CardDescription>
+                              </CardHeader>
+                              <CardContent className="pt-6 relative">
+                                <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{item.code}</code></pre>
+                                <CopyButton text={item.code} />
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
+
+            <Separator className="my-16 bg-border" />
+
             {/* Architecture */}
             <section id="architecture" className="mb-20 scroll-mt-28">
               <div className="flex items-center gap-3 mb-6">
@@ -2497,33 +2692,6 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                   </Card>
                 ))}
               </div>
-
-              {/* Advanced examples: complete approaches, gated to the release line that ships them. */}
-              {isCurrent && (
-                <>
-                  <h4 className="mt-10 mb-4 text-xl font-bold font-mono tracking-tight">Advanced examples</h4>
-                  <p className="mb-6 max-w-3xl text-muted-foreground">
-                    Whole approaches rather than single calls: the core on its own, or the core with
-                    its adapters. Each snippet is gated to the release that ships the APIs it uses.
-                  </p>
-                  <div className="grid grid-cols-1 gap-6">
-                    {ADVANCED_EXAMPLES.filter((example) =>
-                      example.min === "beta" ? isBeta : has040,
-                    ).map((example) => (
-                      <Card key={example.title} className="border-border bg-card overflow-hidden">
-                        <CardHeader className="border-b border-border">
-                          <CardTitle className="font-mono text-base">{example.title}</CardTitle>
-                          <CardDescription>{example.desc}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-6 relative">
-                          <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{example.code}</code></pre>
-                          <CopyButton text={example.code} />
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                </>
-              )}
             </section>
 
             <Separator className="my-16 bg-border" />
