@@ -37,6 +37,147 @@ const KIND_CLS: Record<string, string> = {
 /** Commit URLs on the "What's New" cards — every claim links back to the diff that made it. */
 const COMMIT_BASE = "https://github.com/blaze-cache/blaze-cache/commit/"
 
+/**
+ * Advanced examples: whole approaches rather than one API call, using the core alone or
+ * with its adapters. `min` gates each card to the release line that ships it: "040" for
+ * the 0.4 line (every current release), "beta" for 0.5.0-beta additions.
+ */
+type AdvancedExample = { title: string; desc: string; min: "040" | "beta"; code: string }
+
+const ADVANCED_EXAMPLES: AdvancedExample[] = [
+  {
+    title: "One cache, every adapter",
+    desc: "One instance for the whole app: capacity, stats, tags and the persistence flush are a single pool.",
+    min: "040",
+    code: `import { createCache } from '@blaze-cache/core';
+import { installBlazeCache } from '@blaze-cache/axios';
+import { createBlazeFetch } from '@blaze-cache/fetch';
+import { createBlazeKy } from '@blaze-cache/ky';
+import { createBlazeQueryClient } from '@blaze-cache/react-query';
+
+// Key formats stay disjoint; tags are one namespace at the core.
+const cache = await createCache({ capacity: 2000, persistence: { namespace: 'app' } });
+
+installBlazeCache(axios.create(), { cache });          // axios adapter
+const fetch = createBlazeFetch(cache);                 // drop-in fetch()
+const api = createBlazeKy(cache, { ttlMs: 30_000 });   // ky helper
+const queryClient = createBlazeQueryClient({ cache }); // TanStack Query mirror
+
+cache.invalidateTags('axios'); // integration tag: only axios's records
+cache.invalidateTags('todos'); // domain tag: every integration that wrote it`,
+  },
+  {
+    title: "Per-request cache controls",
+    desc: "A wrapper's defaults are overridable per call: bypass, force a refresh, or purge after a mutation.",
+    min: "040",
+    code: `const fetch = createBlazeFetch(cache, {
+  ttlMs: 30_000,
+  varyHeaders: ['Authorization'],
+});
+
+await fetch('/api/me');                        // HIT or MISS, stored for 30 s
+await fetch('/api/me', { blazeCache: false }); // bypass the read AND the write
+
+// skip the read; the fresh response still replaces the entry
+await fetch('/api/feed', { blazeCache: { forceRefresh: true } });
+
+// a mutation: its response is never cached, but the tags are purged after it lands
+await fetch('/api/todos', {
+  method: 'POST',
+  body: JSON.stringify(todo),
+  blazeCache: { invalidateTags: ['todos'] },
+});`,
+  },
+  {
+    title: "Reactive UI from the core",
+    desc: "Value-oriented subscriptions that never wake on reads: a key, a list of keys, or a tag.",
+    min: "040",
+    code: `const cache = await createCache({ capacity: 500 });
+
+// One key: the current value on every change; undefined after a removal.
+const stopKey = cache.subscribe('user:42', (value, change) => render(change.type, value));
+
+// Many keys: one listener, told which key changed.
+const stopMany = cache.subscribeMany(['user:42', 'user:43'], (key, value) => patch(key, value));
+
+// A tag: delete, evict, expire, invalidate, prune and clear are attributed to it.
+const stopTag = cache.subscribeTag('user', ({ tag, keys, change }) => rerenderList(tag, keys));
+
+stopKey(); stopMany(); stopTag(); // idempotent, even from inside a listener`,
+  },
+  {
+    title: "Zero-copy bytes for binary payloads",
+    desc: "Store a Uint8Array once in the Wasm arena; reads hand back a view, or an owned copy when you must keep it.",
+    min: "040",
+    code: `const cache = await createCache({ capacity: 100 });
+
+cache.setBytes('avatar:42', new Uint8Array(await blob.arrayBuffer()), { ttlMs: 60_000 });
+
+const view = cache.getBytes('avatar:42');     // zero-copy view into Wasm memory
+const copy = cache.getBytesCopy('avatar:42'); // owned snapshot — safe to keep
+// The view stays valid only until the next allocation or a memory.grow detaches it.`,
+  },
+  {
+    title: "Persistence as a session boundary",
+    desc: "Fold the account into the generation: login or logout drops the previous session's queued and in-flight writes.",
+    min: "040",
+    code: `// login
+await cache.persistence.rotate(\`user:\${userId}\`);
+await cache.persistence.hydrate(); // pull the new account's rows in
+
+// logout
+await cache.persistence.rotate(''); // back to the anonymous bucket
+cache.clear();                     // memory is the caller's to drop`,
+  },
+  {
+    title: "Tiered offline storage",
+    desc: "Disk is the source of truth: hydrate metadata only, read values on demand, and keep memory inside a budget.",
+    min: "beta",
+    code: `const cache = await createCache({
+  capacity: 1000,
+  persistence: {
+    namespace: 'app',
+    tiered: true,                  // storage is authoritative
+    maxBytes: 32 * 1024 * 1024,     // in-memory working set
+    maxDiskBytes: 256 * 1024 * 1024,
+  },
+});
+
+const profile = await cache.getAsync(\`user:\${id}\`); // wasm miss → disk → admit
+const page = await cache.queryAsync({ prefix: 'user:', limit: 50 });
+
+await cache.persistence.persist();                   // true | false | null
+const estimate = await cache.persistence.estimate(); // { usage, quota } | null`,
+  },
+  {
+    title: "Cursor-paged typed queries",
+    desc: "The opaque cursor survives deletion of its anchor key, so a page loop stays correct under mutation.",
+    min: "beta",
+    code: `let cursor: string | undefined;
+for (;;) {
+  const page = cache.query({ tags: { any: ['user'] }, limit: 25, cursor });
+  for (const row of page.items) render(row.key);
+  if (page.nextCursor === null) break;
+  cursor = page.nextCursor;
+}`,
+  },
+  {
+    title: "Devtools as an automation surface",
+    desc: "The panel's action layer is headless: mutate, purge and flush with no UI attached.",
+    min: "beta",
+    code: `import { attach, createActions } from '@blaze-cache/devtools';
+
+const handle = attach(cache, { label: 'app' });
+const actions = createActions(cache);
+
+actions.set('feature:beta', JSON.stringify({ on: true }), { ttlMs: 60_000, tags: ['flags'] });
+actions.invalidateTags('flags');
+await actions.flush();
+
+handle.dispose();`,
+  },
+]
+
 /** Version chip used in the header and the mobile drawer; the current route renders active. */
 function VersionLink({ to, active, children, isNew }: { to: string; active: boolean; children: ReactNode; isNew?: boolean }) {
   return (
@@ -2356,6 +2497,33 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                   </Card>
                 ))}
               </div>
+
+              {/* Advanced examples: complete approaches, gated to the release line that ships them. */}
+              {isCurrent && (
+                <>
+                  <h4 className="mt-10 mb-4 text-xl font-bold font-mono tracking-tight">Advanced examples</h4>
+                  <p className="mb-6 max-w-3xl text-muted-foreground">
+                    Whole approaches rather than single calls: the core on its own, or the core with
+                    its adapters. Each snippet is gated to the release that ships the APIs it uses.
+                  </p>
+                  <div className="grid grid-cols-1 gap-6">
+                    {ADVANCED_EXAMPLES.filter((example) =>
+                      example.min === "beta" ? isBeta : has040,
+                    ).map((example) => (
+                      <Card key={example.title} className="border-border bg-card overflow-hidden">
+                        <CardHeader className="border-b border-border">
+                          <CardTitle className="font-mono text-base">{example.title}</CardTitle>
+                          <CardDescription>{example.desc}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="pt-6 relative">
+                          <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{example.code}</code></pre>
+                          <CopyButton text={example.code} />
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </>
+              )}
             </section>
 
             <Separator className="my-16 bg-border" />
