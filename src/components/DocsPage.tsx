@@ -654,6 +654,15 @@ pnpm bench:ci         # --quick run + 20% regression gate
   // A narrow IntersectionObserver band can report several sections in one batch in an
   // arbitrary order, so a jump (or two long sections overlapping the band) used to leave
   // the highlight on the previous item. Reading the nav order on each frame is deterministic.
+  //
+  // A clicked item is held as `pending` until the smooth scroll lands: otherwise the
+  // tracker would walk the highlight through every section passed on the way (a jump to a
+  // far section takes seconds), and the click would look like it did nothing.
+  const pending = useRef<{ id: string; until: number } | null>(null)
+  const jumpTo = (id: string) => {
+    pending.current = { id, until: Date.now() + 3000 }
+    setActiveId(id)
+  }
   useEffect(() => {
     let frame = 0
     let lastHighlighted = ""
@@ -670,6 +679,15 @@ pnpm bench:ci         # --quick run + 20% regression gate
       // The last section's heading may never reach the anchor line on a short page.
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
         current = nav[nav.length - 1]?.id ?? current
+      }
+      // A click holds the highlight on its target until the target arrives (or the
+      // fallback deadline passes, so an interrupted scroll cannot pin it forever).
+      const target = pending.current
+      if (target) {
+        const el = document.getElementById(target.id)
+        const arrived = !el || el.getBoundingClientRect().top <= anchorLine
+        if (arrived || Date.now() > target.until) pending.current = null
+        else current = target.id
       }
       if (current === lastHighlighted) return
       lastHighlighted = current
@@ -688,15 +706,23 @@ pnpm bench:ci         # --quick run + 20% regression gate
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(update)
     }
+    // A user scroll interrupts a smooth jump: let the tracker follow them again at once.
+    const cancelPending = () => {
+      pending.current = null
+    }
     update()
     window.addEventListener("scroll", schedule, { passive: true })
     window.addEventListener("resize", schedule)
     window.addEventListener("hashchange", schedule)
+    window.addEventListener("wheel", cancelPending, { passive: true })
+    window.addEventListener("touchstart", cancelPending, { passive: true })
     return () => {
       if (frame) window.cancelAnimationFrame(frame)
       window.removeEventListener("scroll", schedule)
       window.removeEventListener("resize", schedule)
       window.removeEventListener("hashchange", schedule)
+      window.removeEventListener("wheel", cancelPending)
+      window.removeEventListener("touchstart", cancelPending)
     }
   }, [releaseId])
 
@@ -742,7 +768,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
             </div>
             <nav className="space-y-2">
               {navItems.map((n) => (
-                <a key={n.id} href={`#${n.id}`} onClick={() => setMobileOpen(false)} className={`block rounded-lg px-3 py-3 text-sm font-medium transition-colors ${activeId === n.id ? "text-primary-foreground bg-primary" : "text-muted-foreground hover:bg-primary hover:text-white"}`}>
+                <a key={n.id} href={`#${n.id}`} onClick={() => { jumpTo(n.id); setMobileOpen(false) }} className={`block rounded-lg px-3 py-3 text-sm font-medium transition-colors ${activeId === n.id ? "text-primary-foreground bg-primary" : "text-muted-foreground hover:bg-primary hover:text-white"}`}>
                   {n.label}
                 </a>
               ))}
@@ -783,7 +809,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
                       {group && group !== prevGroup && (
                         <div className="mt-3 mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-flame">{group}</div>
                       )}
-                    <a data-nav-id={n.id} href={`#${n.id}`} className="relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors mb-1 group">
+                    <a data-nav-id={n.id} href={`#${n.id}`} onClick={() => jumpTo(n.id)} className="relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors mb-1 group">
                       {/* Dot */}
                       <span className={`absolute -left-2.75 top-1/2 -translate-y-1/2 h-3 w-3 rounded-full border-2 shadow-md transition-all duration-300 z-10 ${active ? "bg-primary border-primary shadow-[#8a1e2e]/40 scale-125" : "bg-card border-stroke group-hover:border-primary"}`} />
                       {/* Label */}
