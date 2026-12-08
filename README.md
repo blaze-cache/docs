@@ -28,14 +28,17 @@ Built with:
 refresh `whatsNew` and `coreMethods`, and every label on the page follows — the header badge, the
 version switcher, the install cards and the What's New grid.
 
-`RELEASES.beta` (0.5.0-beta.2) is served at `/beta` behind an amber prerelease banner, with every
+`RELEASES.beta` (0.5.0-beta.4) is served at `/beta` behind an amber prerelease banner, with every
 install command carrying `@beta`. `RELEASES.stable` is the current release served at `/`; its
 `isNew: true` flag adds the "new" chip to the header and switcher. `RELEASES.previous` (0.3.0) and
 `RELEASES.legacy` (0.2.5) are archived lines served at `/0.3.0` and `/0.2.5` behind an `archive`
 banner. In `DocsPage.tsx`, `has040` gates the sections 0.4 introduced — persistence, wasm loading,
 storage modes, multi-tab sync, benchmarks and ofetch — for stable *and* beta (the beta is 0.4 plus
-devtools/query work), so older lines keep rendering exactly what they shipped, while `newIn` keeps
-"New in …" labels naming the 0.4 line instead of the beta's own version string. The beta also
+devtools/query/tiered work), so older lines keep rendering exactly what they shipped, while `newIn`
+keeps "New in …" labels naming the 0.4 line instead of the beta's own version string. The
+Persistence section also carries beta.4's tiered offline storage material (metadata-only hydrate,
+`getAsync()`/`queryAsync()`, the bounded working set, quota reclamation and `estimate()`/
+`persist()`), and the Benchmarks section publishes the real-IndexedDB medians. The beta also
 gets four beta-only sections (listed in `NAV_BETA`): `Typed Query API` (`#query`) with a runnable
 `query()` / `queryKeys()` / `count()` example and the `QueryOptions` table; `Devtools` (`#devtools`)
 with an `attach` → `snapshot` / `events` → `detach` example and the full API/options reference;

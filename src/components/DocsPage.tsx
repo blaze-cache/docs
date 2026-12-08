@@ -122,6 +122,23 @@ cache.persistence.stats();          // { enabled, namespace, generation, pending
 await cache.persistence.rotate('user:42'); // switch the session bucket — see below
 cache.persistence.enabled;          // false when persistence was never attached
 cache.persistence.generation;       // the current session token ('' when unused)`
+  const tieredExample = `const cache = await createCache({
+  capacity: 1000,
+  persistence: {
+    namespace: 'app',
+    tiered: true,                   // disk is the source of truth
+    maxBytes: 32 * 1024 * 1024,      // in-memory working-set budget
+    maxDiskBytes: 256 * 1024 * 1024, // stored-rows budget (reclaimed after flushes)
+  },
+});
+
+cache.get('user:42');            // sync, memory-only — a cold miss is normal
+await cache.getAsync('user:42'); // wasm miss → load from storage → admit → return
+await cache.queryAsync({ prefix: 'user:', limit: 50 }); // paged metadata from disk
+cache.query({ prefix: 'user:', limit: 50 }); // still sync; warns it may be partial
+
+await cache.persistence.estimate(); // { usage, quota } | null
+await cache.persistence.persist();  // true | false | null`
   const accountsExample = `// login — the previous session's queued + in-flight writes are dropped
 await cache.persistence.rotate(\`user:\${userId}\`);
 await cache.persistence.hydrate();   // pull the new account's rows in (optional)
@@ -977,6 +994,13 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       { name: "writeMode", sig: "'debounce' | 'immediate'", desc: "'debounce' (default) waits debounceMs; 'immediate' flushes on the next task after a mutation, still coalescing everything written within it into one pass." },
                       { name: "onError", sig: "(error) => void", desc: "Receives failures nobody awaited — the timer's flush, the pagehide flush, a startup that fell back to memory-only. Awaited calls still reject. Default: console.error." },
                       { name: "onActivity", sig: "(activity) => void", desc: "Hydrate and flush start/finish, passes aborted by a rotation, rotations and errors — a channel deliberately separate from the cache's event bus." },
+                      ...(isBeta
+                        ? [
+                            { name: "tiered", sig: "boolean = false", desc: "Opt in to tiered offline storage: storage is the source of truth and memory is a bounded working set. Hydration loads metadata only; getAsync()/queryAsync() load values on demand, while get()/query() stay synchronous and memory-only." },
+                            { name: "maxBytes", sig: "number", desc: "Tiered only: approximate byte budget for values resident in memory. Dirty values are flushed before eviction, so the budget never loses data; SetOptions.sizeHint supplies the size of opaque values (JS cannot measure them)." },
+                            { name: "maxDiskBytes", sig: "number", desc: "Tiered only: budget for stored rows. After each flush, expired rows go first and then the oldest until the estimate fits. Needs an adapter with scan() (the built-in IndexedDB one has it)." },
+                          ]
+                        : []),
                     ].map((o) => (
                       <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
                         <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
@@ -995,10 +1019,69 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     <code>create</code> rather than misbehaving later.
                   </p>
 
+                  {isBeta && (
+                    <>
+                    <h4 className="mt-10 mb-4 text-xl font-bold font-mono tracking-tight">Tiered offline storage</h4>
+                    <p className="max-w-3xl text-muted-foreground">
+                      The default hydrates <strong className="text-foreground">every</strong> stored value into
+                      memory at startup: fine for a cache of thousands, wrong for a dataset of millions. With{" "}
+                      <code>tiered: true</code> IndexedDB becomes the source of truth and the in-memory cache
+                      a bounded working set. Read paths stay explicit: <code>get()</code> and{" "}
+                      <code>query()</code> remain synchronous and memory-only, while{" "}
+                      <code>getAsync()</code> and <code>queryAsync()</code> load from storage on demand.
+                    </p>
+                    <Card className="mt-6 border-border bg-card overflow-hidden">
+                      <CardHeader className="border-b border-border">
+                        <code className="font-mono text-sm text-flame">createCache(&#123; persistence: &#123; tiered: true &#125; &#125;)</code>
+                      </CardHeader>
+                      <CardContent className="pt-6 relative">
+                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{tieredExample}</code></pre><CopyButton text={tieredExample} />
+                      </CardContent>
+                    </Card>
+                    <ul className="mt-6 max-w-3xl list-disc space-y-2 pl-5 text-muted-foreground">
+                      <li>
+                        <strong className="text-foreground">Metadata-only hydrate</strong> — startup walks
+                        stored rows without cloning a value; <code>stats().metadata</code> counts them and{" "}
+                        <code>restored</code> stays <code>0</code>. Costs follow the walk, not the dataset.
+                      </li>
+                      <li>
+                        <strong className="text-foreground">No data loss under eviction</strong> — SIEVE
+                        still governs memory, and a dirty value is buffered for the flush before it can be
+                        evicted, so a dataset far larger than <code>capacity</code> survives. Opaque values
+                        need an explicit <code>sizeHint</code>: JS object sizes are not observable, and the
+                        limitation is documented rather than guessed at.
+                      </li>
+                      <li>
+                        <strong className="text-foreground">Invalidation reaches storage</strong> —{" "}
+                        <code>invalidateTags()</code> and <code>prune()</code> sweep stored rows too, and async
+                        reads refuse a tag until its sweep lands. Deletes of non-resident keys remove their
+                        rows and tombstone them to peer tabs.
+                      </li>
+                      <li>
+                        <strong className="text-foreground">Quota and reclamation</strong> — a{" "}
+                        <code>QuotaExceededError</code> first reclaims expired rows, then the oldest, and
+                        retries; only a genuinely unrecoverable quota degrades to memory-only, keeping every
+                        value in memory. <code>maxDiskBytes</code> enforces the same policy after flushes.
+                      </li>
+                      <li>
+                        <strong className="text-foreground">Cross-tab</strong> — tiered mode defaults the sync
+                        strategy to <code>'invalidate'</code>: tabs exchange tombstones and versions, never a
+                        payload, so a shared namespace stays the single source of truth. See{" "}
+                        <a href="#multitab" className="text-flame underline underline-offset-4">multi-tab sync</a>.
+                      </li>
+                      <li>
+                        <strong className="text-foreground">Scale target</strong> — designed for ~1 million
+                        rows / hundreds of megabytes; multi-gigabyte datasets are out of scope for 0.5.0 and
+                        tracked for 0.7.0.
+                      </li>
+                    </ul>
+                    </>
+                  )}
+
                   <h4 className="mt-10 mb-4 text-xl font-bold font-mono tracking-tight">The control API: cache.persistence</h4>
                   <Card className="border-border bg-card overflow-hidden">
                     <CardHeader className="border-b border-border">
-                      <code className="font-mono text-sm text-flame">flush · clear · hydrate · stats · rotate</code>
+                      <code className="font-mono text-sm text-flame">flush · clear · hydrate · stats · rotate{isBeta ? " · estimate · persist" : ""}</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
                       <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{controlExample}</code></pre><CopyButton text={controlExample} />
@@ -2360,6 +2443,31 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                       </p>
                     </CardContent>
                   </Card>
+
+                  {isBeta && (
+                    <Card className="mt-6 border-border bg-card overflow-hidden">
+                      <CardHeader className="border-b border-border">
+                        <CardTitle className="font-mono text-sm text-flame">Real IndexedDB — ms, median of 7 passes (5 at 100k)</CardTitle>
+                        <CardDescription className="text-xs">pnpm bench:browser -- --idb --idb-records=N --samples=S · Apple M2, Chrome 158, object payloads. Not comparable with the in-memory rows above.</CardDescription>
+                      </CardHeader>
+                      <CardContent className="pt-4">
+                        <table className="w-full text-sm text-muted-foreground">
+                          <thead><tr className="border-b border-border text-left"><th className="py-2">Records</th><th className="py-2 text-right">Flush</th><th className="py-2 text-right">Hydrate</th><th className="py-2 text-right">Scan (100)</th></tr></thead>
+                          <tbody className="divide-y divide-border">
+                            <tr><td className="py-2 font-mono text-xs">1 000</td><td className="py-2 text-right font-mono">87.2 ±6%</td><td className="py-2 text-right font-mono">38.9 ±7%</td><td className="py-2 text-right font-mono">3.8 ±71%</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">10 000</td><td className="py-2 text-right font-mono">969.3 ±6%</td><td className="py-2 text-right font-mono">381.7 ±12%</td><td className="py-2 text-right font-mono">5.4 ±33%</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">100 000</td><td className="py-2 text-right font-mono font-semibold text-foreground">15 105.6 ±6%</td><td className="py-2 text-right font-mono font-semibold text-foreground">3 974.9 ±4%</td><td className="py-2 text-right font-mono">978.7 ±15%</td></tr>
+                          </tbody>
+                        </table>
+                        <p className="mt-4 text-xs text-muted-foreground">
+                          Real disk, not an in-memory stand-in: flush is the honest cost of durability
+                          (~97 µs/row at 100k) and hydrate is what tiered mode replaces at startup with a
+                          metadata-only walk. Each pass runs on a fresh database and asserts that no scan
+                          row carries a value.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
 
                   <p className="mt-6 max-w-3xl text-muted-foreground">
                     <strong className="text-foreground">The honest caveat:</strong> the cost under
