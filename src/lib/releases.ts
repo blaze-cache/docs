@@ -320,17 +320,20 @@ const CURRENT_RELEASE: Release = {
   commands: COMMANDS_040, examples: EXAMPLES_CURRENT, layout: LAYOUT_040,
 };
 
-// The 0.5.0 beta line: 0.4.0 plus the devtools registry, the typed query API with opt-in
-// indexes and the wasm-free shared contract subpath (beta.1), then the React panel, the
-// tab-attributed action layer and IndexedDB schema v2 disk queries (beta.2), then cross-tab
-// aggregation, boundary hardening and the real-browser Playwright suite (beta.3), and
-// finally tiered offline storage (beta.4): metadata-only hydrate, getAsync()/queryAsync(),
-// a bounded working set, quota reclamation and invalidate-only cross-tab propagation.
-// Served on /beta under npm's `beta` dist-tag, so every install command below carries
-// @beta. It renders the whole 0.4 page — nothing the stable route documents was removed.
+// The 0.5.0 prerelease line: 0.4.0 plus the devtools registry, the typed query API with
+// opt-in indexes and the wasm-free shared contract subpath (beta.1), then the React panel,
+// the tab-attributed action layer and IndexedDB schema v2 disk queries (beta.2), then
+// cross-tab aggregation, boundary hardening and the real-browser Playwright suite (beta.3),
+// then tiered offline storage (beta.4): metadata-only hydrate, getAsync()/queryAsync(), a
+// bounded working set, quota reclamation and invalidate-only cross-tab propagation — and
+// finally 0.5.0-rc.1, the test-only release candidate (no new features; the full final-test
+// matrix green: offline, browser 69/69 across Chromium/Firefox/WebKit, bench:ci, audits,
+// and the opt-in live network suite).
+// Served on /beta (alias /rc) under npm's `rc` dist-tag, so every install command below
+// carries @rc. It renders the whole 0.4 page — nothing the stable route documents was removed.
 const BETA_RELEASE: Release = {
-  id: "beta", version: "0.5.0-beta.4", badge: "v0.5.0-beta.4", legacy: false, prerelease: true, isNew: false, installTag: "@beta",
-  metaDescription: "Blaze Cache 0.5.0-beta.4 prerelease documentation: tiered offline storage (metadata-only hydrate, getAsync/queryAsync, a bounded working set with sizeHint, maxDiskBytes reclamation and quota recovery), the @blaze-cache/devtools-react React panel and headless useDevtools() hook, cross-tab aggregation with HLC stale-drop, the typed query API with opt-in indexes and cursor paging, IndexedDB schema v2 with paged scan() disk queries, the wasm-free @blaze-cache/core/shared subpath, and a Playwright suite across Chromium, Firefox and WebKit — powered by Rust and WebAssembly.",
+  id: "beta", version: "0.5.0-rc.1", badge: "v0.5.0-rc.1", legacy: false, prerelease: true, isNew: false, installTag: "@rc",
+  metaDescription: "Blaze Cache 0.5.0-rc.1 release candidate documentation: tiered offline storage (metadata-only hydrate, getAsync/queryAsync, a bounded working set with sizeHint, maxDiskBytes reclamation and quota recovery), the @blaze-cache/devtools-react React panel and headless useDevtools() hook, cross-tab aggregation with HLC stale-drop, the typed query API with opt-in indexes and cursor paging, IndexedDB schema v2 with paged scan() disk queries, the wasm-free @blaze-cache/core/shared subpath, and a Playwright suite across Chromium, Firefox and WebKit — powered by Rust and WebAssembly.",
   tests: { total: 884, detail: "621 package/integration · 41 live network (opt-in) · 34 benchmark-suite checks · 67 Rust engine · 7 allocation · 4 doctests · 29 wasm · 69 browser · 12 privacy gate" },
   packages: [
     { pkg: "@blaze-cache/core", note: "Cache engine (Wasm + TS bindings)", peers: "None" },
@@ -344,22 +347,23 @@ const BETA_RELEASE: Release = {
     { pkg: "@blaze-cache/swr", note: "SWR persist + hook", peers: "swr >= 2" },
   ],
   quickStart: [
-    "# core is the only package you must install", "npm install @blaze-cache/core@beta", "",
+    "# core is the only package you must install", "npm install @blaze-cache/core@rc", "",
     "# optional: read-only observability for the cache",
-    "npm install @blaze-cache/devtools@beta",
+    "npm install @blaze-cache/devtools@rc",
     "# optional: the in-app React panel + headless hook (needs react, react-dom)",
-    "npm install @blaze-cache/devtools-react@beta", "",
+    "npm install @blaze-cache/devtools-react@rc", "",
     "# then only the integrations you use",
-    "npm install @blaze-cache/axios@beta",
-    "npm install @blaze-cache/fetch@beta",
-    "npm install @blaze-cache/ky@beta",
-    "npm install @blaze-cache/ofetch@beta",
-    "npm install @blaze-cache/react-query@beta",
-    "npm install @blaze-cache/swr@beta", "",
+    "npm install @blaze-cache/axios@rc",
+    "npm install @blaze-cache/fetch@rc",
+    "npm install @blaze-cache/ky@rc",
+    "npm install @blaze-cache/ofetch@rc",
+    "npm install @blaze-cache/react-query@rc",
+    "npm install @blaze-cache/swr@rc", "",
     "# peers — only for the adapters above", "npm install axios", "npm install ky", "npm install ofetch", "npm install @tanstack/react-query", "",
     "# optional: SWR config", "npm install swr",
   ],
   whatsNew: [
+    { kind: "testing", title: "0.5.0-rc.1: the release candidate", desc: "The final-test cut of 0.5.0 — no new features since beta.4, fixes only. The full matrix ran green before the tag: offline suites, browser 69/69 across Chromium/Firefox/WebKit, the same-runner `bench:ci` gate (worst gated row +16.3%, inside +20%), cargo and pnpm audits, wasm tests, and the opt-in live network suite at 5/5 after the shared-cache purge test was fixed to purge before its MISS re-read. Published under npm's `rc` dist-tag with `latest` left on 0.4.0; 0.5.0 promotes rc.1 unchanged once the upgrade notes and final matrix sign-off close.", href: "#repo", more: "Repo & Development", commits: ["81bc71b", "ac62512", "46faf8c"] },
     { kind: "new", title: "Tiered offline storage: disk is the source of truth", desc: "Opt in with `persistence: { tiered: true }` and IndexedDB stops being a mirror of memory: startup hydrates metadata only — never a value blob — and the in-memory cache becomes a bounded working set governed by SIEVE and an optional `maxBytes`. `get()` and `query()` stay synchronous and memory-only (a cold miss is normal); the new `getAsync()` and `queryAsync()` load from storage on demand. A dirty value is buffered for the flush before eviction can drop it, so a dataset far larger than `capacity` survives without loss, and `sizeHint` supplies the byte size JS cannot observe for opaque values. `stats().metadata` counts indexed rows while `restored` stays 0.", href: "#persistence", more: "Persistence", commits: ["3354e5e", "2ca29bc", "58ef9e2"] },
     { kind: "new", title: "Quota reclamation instead of a silent downgrade", desc: "`persistence.estimate()` and `persist()` wrap `navigator.storage.estimate()`/`persist()` — resolving `null` where the API does not exist and never rejecting. A flush that hits `QuotaExceededError` now reclaims expired rows first, then the oldest by write time, and retries; only a genuinely unrecoverable quota degrades to memory-only (keeping every value in memory). An optional `maxDiskBytes` budget runs the same TTL-first, age-ordered walk after flushes, paging metadata in 500-row chunks so reclaiming a huge namespace costs constant memory.", href: "#persistence", more: "Persistence", commits: ["3354e5e"] },
     { kind: "new", title: "Cross-tab in tiered mode: invalidations, never payloads", desc: "Tiered mode defaults the sync strategy to `invalidate`: tabs exchange tombstones and HLC versions, never a value, so a hidden tab cannot resurrect an older value or flood the channel. A delete of a key this tab never held in memory (normal when disk is authoritative) removes the stored row and still tombstones it to peers, while tag invalidation sweeps stored rows too and async reads refuse a tag until its sweep lands. The new Playwright tiered suite proves all three across two real tabs.", href: "#multitab", more: "Multi-Tab", commits: ["04ea456", "a2e0837"] },

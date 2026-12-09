@@ -369,8 +369,8 @@ export default function DocsPage({ release: releaseId }: { release: ReleaseId })
   const isArchived = releaseId !== "stable" && releaseId !== "beta"
   const isBeta = release.prerelease
   // The sections rendered here (persistence, wasm, storage, multi-tab, benchmarks,
-  // ofetch, subscriptions) were introduced by the 0.4 line — on the beta route
-  // `release.version` is 0.5.0-beta, so name the line that actually added them.
+  // ofetch, subscriptions) were introduced by the 0.4 line — on the prerelease route
+  // `release.version` is 0.5.0-rc, so name the line that actually added them.
   const newIn = isBeta ? "0.4.0" : release.version
   const navItems = release.nav
   const quickStart = release.quickStart.join("\n")
@@ -737,8 +737,8 @@ pnpm bench:ci         # --quick run + 20% regression gate
             <Badge>{release.badge}</Badge>
             {release.isNew && <Badge variant="outline" className="border-primary text-flame">new</Badge>}
           </div>
-          {/* Version switcher — the beta tracks npm's `beta` tag, stable tracks `latest`,
-              and the two older lines are archived routes. Labels come from the release
+          {/* Version switcher — the prerelease route tracks npm's `rc` tag, stable tracks
+              `latest`, and the two older lines are archived routes. Labels come from the release
               record, so a version bump happens in exactly one place. */}
           <nav aria-label="Documentation version" className="hidden items-center gap-1 rounded-lg border border-border bg-card p-0.5 px-3 lg:flex">
             <VersionLink to="/beta" active={releaseId === "beta"}>{RELEASES.beta.badge}</VersionLink>
@@ -828,7 +828,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
             {/* Which release these docs describe */}
             {isBeta ? (
               <div className="mb-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-600/50 bg-card px-5 py-4 text-sm text-muted-foreground">
-                <Badge variant="outline" className="border-amber-600/60 text-amber-700 dark:text-amber-300">beta</Badge>
+                <Badge variant="outline" className="border-amber-600/60 text-amber-700 dark:text-amber-300">{release.installTag.replace(/^@/, "") || "prerelease"}</Badge>
                 <span>These docs describe <strong>{release.badge}</strong>, a prerelease — install it with <code className="font-mono text-foreground">{release.installTag}</code>, or leave the tag off for the stable release.</span>
                 <Link to="/" className="font-medium text-flame underline underline-offset-4 hover:text-foreground">Stable docs are {RELEASES.stable.badge} →</Link>
               </div>
