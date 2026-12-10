@@ -2722,8 +2722,9 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
 
             <Separator className="my-16 bg-border" />
 
-            {/* Benchmarks — the 0.4 line’s published numbers, next to the repo material
-                they link into. */}
+            {/* Benchmarks — the 0.4 line’s published numbers next to the repo material
+                they link into; the prerelease route adds the real-IDB card and the
+                0.5.0-rc.1 vs 0.4.0 same-machine A/B. */}
             {has040 && (
               <>
                 <section id="benchmarks" className="mb-20 scroll-mt-28">
@@ -2826,6 +2827,44 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                           (~97 µs/row at 100k) and hydrate is what tiered mode replaces at startup with a
                           metadata-only walk. Each pass runs on a fresh database and asserts that no scan
                           row carries a value.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {isBeta && (
+                    <Card className="mt-6 border-border bg-card overflow-hidden">
+                      <CardHeader className="border-b border-border">
+                        <CardTitle className="font-mono text-sm text-flame">0.5.0-rc.1 vs 0.4.0 — same-machine A/B, ns/op</CardTitle>
+                        <CardDescription className="text-xs">v0.4.0 in a temporary worktree measured alternately with rc.1 on the same machine — two interleaved --quick runs per side, pooled (10 samples/row), Node v24.5.0 + headless Chrome 159. The bench adapters are byte-identical between the tags.</CardDescription>
+                      </CardHeader>
+                      <CardContent className="pt-4">
+                        <table className="w-full text-sm text-muted-foreground">
+                          <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Node (0.4.0 → rc.1)</th><th className="py-2 text-right">Browser (0.4.0 → rc.1)</th></tr></thead>
+                          <tbody className="divide-y divide-border">
+                            <tr><td className="py-2 font-mono text-xs">fill</td><td className="py-2 text-right font-mono">125.1 → 134.0 (+7.1%)</td><td className="py-2 text-right font-mono">107.9 → 108.6 (+0.6%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">get-hit</td><td className="py-2 text-right font-mono">97.0 → 97.4 (+0.4%)</td><td className="py-2 text-right font-mono">84.3 → 83.9 (−0.5%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">get-miss</td><td className="py-2 text-right font-mono">79.4 → 78.8 (−0.7%)</td><td className="py-2 text-right font-mono">63.7 → 65.9 (+3.3%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">mixed-90-10</td><td className="py-2 text-right font-mono">111.0 → 109.9 (−0.9%)</td><td className="py-2 text-right font-mono">107.0 → 109.7 (+2.6%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">full-featured</td><td className="py-2 text-right font-mono font-semibold text-foreground">169.5 → 175.3 (+3.4%)</td><td className="py-2 text-right font-mono font-semibold text-foreground">191.5 → 190.4 (−0.5%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">ttl-churn</td><td className="py-2 text-right font-mono">105.9 → 105.9 (+0.1%)</td><td className="py-2 text-right font-mono">84.8 → 87.7 (+3.4%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">eviction-pressure</td><td className="py-2 text-right font-mono">228.0 → 233.9 (+2.6%)</td><td className="py-2 text-right font-mono">206.6 → 211.0 (+2.2%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">tag-invalidation-scale</td><td className="py-2 text-right font-mono">62.4 → 61.9 (−0.7%)</td><td className="py-2 text-right font-mono">52.7 → 52.6 (−0.3%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">persistence-flush</td><td className="py-2 text-right font-mono">1.59µs → 1.62µs (+1.8%)</td><td className="py-2 text-right font-mono">1.32µs → 1.37µs (+3.8%)</td></tr>
+                            <tr><td className="py-2 font-mono text-xs">hydration</td><td className="py-2 text-right font-mono">137.5 → 139.8 (+1.6%)</td><td className="py-2 text-right font-mono">122.3 → 124.1 (+1.5%)</td></tr>
+                          </tbody>
+                        </table>
+                        <p className="mt-4 text-xs text-muted-foreground">
+                          <strong className="text-foreground">Flat — no measurable hot-path cost from 0.5.0's features.</strong>{" "}
+                          Every blaze row sits between −0.9% and +7.1% (Node) and −0.5% and +3.8%
+                          (browser), while the 28 untouched control rows (Map, QuickLRU, lru-cache)
+                          drifted median +0.2% and −1.0% on the same runs — so the single-digit
+                          deltas are machine noise, not signal. The peer-normalised{' '}
+                          <code className="font-mono text-foreground">bench:ci</code> gate passes
+                          both pairs (worst gated row +5.7% Node / +11.9% browser, inside +20%).
+                          The two new <code className="font-mono text-foreground">blaze-cache + tiered</code>{' '}
+                          rows have no 0.4.0 counterpart (tiered mode is new in 0.5.0) and stay
+                          gated against the CI baseline instead. Per persistence-flush is per record.
                         </p>
                       </CardContent>
                     </Card>

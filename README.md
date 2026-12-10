@@ -38,7 +38,9 @@ devtools/query/tiered work), so older lines keep rendering exactly what they shi
 keeps "New in …" labels naming the 0.4 line instead of the prerelease's own version string. The
 Persistence section also carries beta.4's tiered offline storage material (metadata-only hydrate,
 `getAsync()`/`queryAsync()`, the bounded working set, quota reclamation and `estimate()`/
-`persist()`), and the Benchmarks section publishes the real-IndexedDB medians. The prerelease route
+`persist()`), and the Benchmarks section publishes the real-IndexedDB medians plus — on the
+prerelease route — the 0.5.0-rc.1 vs 0.4.0 same-machine A/B (flat: no measurable hot-path cost
+from 0.5.0's features). The prerelease route
 also gets four sections of its own (listed in `NAV_BETA`): `Typed Query API` (`#query`) with a runnable
 `query()` / `queryKeys()` / `count()` example and the `QueryOptions` table; `Devtools` (`#devtools`)
 with an `attach` → `snapshot` / `events` → `detach` example and the full API/options reference;
