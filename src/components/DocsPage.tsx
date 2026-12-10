@@ -610,9 +610,8 @@ bindingFromKind(kind);  // 'next'
 featureFromKind(kind);  // 'route'`
   const benchmarkExample = `pnpm bench            # Node: 10 scenarios × 5 payload sizes × 2 kinds
 pnpm bench:browser    # the identical suite in headless Chrome
-pnpm bench:framework  # TanStack Query / SWR cache-store point operations
 pnpm bench:ci         # --quick run + 20% regression gate
-# raw JSON and the full methodology: docs/benchmarks/RESULTS.md`
+# version A/B methodology + raw JSON: docs/benchmarks/RESULTS.md`
 
   const [mobileOpen, setMobileOpen] = useState(false)
   const [activeId, setActiveId] = useState("overview")
@@ -2723,8 +2722,8 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
             <Separator className="my-16 bg-border" />
 
             {/* Benchmarks — the 0.4 line’s published numbers next to the repo material
-                they link into; the prerelease route adds the real-IDB card and the
-                0.5.0-rc.1 vs 0.4.0 same-machine A/B. */}
+                they link into; the headline is the version A/B (0.5.0-rc.1 vs 0.4.0,
+                same machine) and the prerelease route adds the real-IDB card. */}
             {has040 && (
               <>
                 <section id="benchmarks" className="mb-20 scroll-mt-28">
@@ -2738,29 +2737,44 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                     TTL churn, eviction pressure, tag invalidation, persistence flush and hydration —
                     across five payload sizes (≤64 B → 1 MB) and both structured-cloneable objects
                     and <code>Uint8Array</code>, in Node <em className="text-foreground not-italic font-medium">and</em>{" "}
-                    headless Chrome. Every adapter must produce deeply equal probe observations
+                    headless Chrome. Every variant must produce deeply equal probe observations
                     before timing starts; the reported number is a calibrated median with its spread.
-                    A separate <code>bench:framework</code> suite compares point operations against
-                    the real TanStack Query and SWR cache stores.
+                    Published numbers are always a <strong className="text-foreground">version A/B</strong> —
+                    a release measured against the previous one on the same machine — never a
+                    comparison against another library.
                   </p>
                   <Card className="border-border bg-card overflow-hidden">
                     <CardHeader className="border-b border-border">
-                      <CardTitle className="font-mono text-sm text-flame">full-featured, small payload — ns/op, lower is better</CardTitle>
+                      <CardTitle className="font-mono text-sm text-flame">0.5.0-rc.1 vs 0.4.0 — same-machine A/B, ns/op</CardTitle>
+                      <CardDescription className="text-xs">v0.4.0 in a temporary worktree measured alternately with rc.1 on the same machine — two interleaved --quick runs per side, pooled (10 samples/row), Node v24.5.0 + headless Chrome 159. The bench adapters are byte-identical between the tags.</CardDescription>
                     </CardHeader>
                     <CardContent className="pt-4">
                       <table className="w-full text-sm text-muted-foreground">
-                        <thead><tr className="border-b border-border text-left"><th className="py-2">Adapter</th><th className="py-2 text-right">Node / object</th><th className="py-2 text-right">Browser / object</th></tr></thead>
+                        <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Node (0.4.0 → rc.1)</th><th className="py-2 text-right">Browser (0.4.0 → rc.1)</th></tr></thead>
                         <tbody className="divide-y divide-border">
-                          <tr><td className="py-2">Map + LRU + TTL + tags</td><td className="py-2 text-right font-mono">211.2</td><td className="py-2 text-right font-mono">190.3</td></tr>
-                          <tr><td className="py-2">QuickLRU + tag index</td><td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-300">109.3</td><td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-300">88.2</td></tr>
-                          <tr><td className="py-2">lru-cache + tag index</td><td className="py-2 text-right font-mono">231.3</td><td className="py-2 text-right font-mono">100.0</td></tr>
-                          <tr><td className="py-2 font-semibold text-foreground">blaze-cache</td><td className="py-2 text-right font-mono font-semibold text-foreground">183.6</td><td className="py-2 text-right font-mono font-semibold text-foreground">208.6</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">fill</td><td className="py-2 text-right font-mono">125.1 → 134.0 (+7.1%)</td><td className="py-2 text-right font-mono">107.9 → 108.6 (+0.6%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">get-hit</td><td className="py-2 text-right font-mono">97.0 → 97.4 (+0.4%)</td><td className="py-2 text-right font-mono">84.3 → 83.9 (−0.5%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">get-miss</td><td className="py-2 text-right font-mono">79.4 → 78.8 (−0.7%)</td><td className="py-2 text-right font-mono">63.7 → 65.9 (+3.3%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">mixed-90-10</td><td className="py-2 text-right font-mono">111.0 → 109.9 (−0.9%)</td><td className="py-2 text-right font-mono">107.0 → 109.7 (+2.6%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">full-featured</td><td className="py-2 text-right font-mono font-semibold text-foreground">169.5 → 175.3 (+3.4%)</td><td className="py-2 text-right font-mono font-semibold text-foreground">191.5 → 190.4 (−0.5%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">ttl-churn</td><td className="py-2 text-right font-mono">105.9 → 105.9 (+0.1%)</td><td className="py-2 text-right font-mono">84.8 → 87.7 (+3.4%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">eviction-pressure</td><td className="py-2 text-right font-mono">228.0 → 233.9 (+2.6%)</td><td className="py-2 text-right font-mono">206.6 → 211.0 (+2.2%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">tag-invalidation-scale</td><td className="py-2 text-right font-mono">62.4 → 61.9 (−0.7%)</td><td className="py-2 text-right font-mono">52.7 → 52.6 (−0.3%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">persistence-flush</td><td className="py-2 text-right font-mono">1.59µs → 1.62µs (+1.8%)</td><td className="py-2 text-right font-mono">1.32µs → 1.37µs (+3.8%)</td></tr>
+                          <tr><td className="py-2 font-mono text-xs">hydration</td><td className="py-2 text-right font-mono">137.5 → 139.8 (+1.6%)</td><td className="py-2 text-right font-mono">122.3 → 124.1 (+1.5%)</td></tr>
                         </tbody>
                       </table>
                       <p className="mt-4 text-xs text-muted-foreground">
-                        Feature-equivalent (mixed 90/10, no TTL or tags): blaze 119.3 Node / 113.4
-                        browser versus QuickLRU 73.9 / 66.2 and plain Map 52.6 / 42.7 — the comparison
-                        that matters when you do not need the features.
+                        <strong className="text-foreground">Flat — no measurable hot-path cost from 0.5.0's features.</strong>{" "}
+                        Every blaze row sits between −0.9% and +7.1% (Node) and −0.5% and +3.8%
+                        (browser), while the runs' untouched control rows — carried by the 0.4.0
+                        harness — drifted median +0.2% and −1.0% on the same machine, so the
+                        single-digit deltas are machine noise, not signal. The raw{' '}
+                        <code className="font-mono text-foreground">bench:ci</code> gate passes
+                        both pairs (worst +8.5% Node / +5.9% browser, inside +20%).
+                        The two new <code className="font-mono text-foreground">blaze-cache + tiered</code>{' '}
+                        rows have no 0.4.0 counterpart (tiered mode is new in 0.5.0) and are
+                        reported rather than gated. persistence-flush is per record.
                       </p>
                     </CardContent>
                   </Card>
@@ -2776,36 +2790,10 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                       <CardHeader><CardTitle className="text-base">Stage 4: write-path tuning</CardTitle></CardHeader>
                       <CardContent className="space-y-2 text-sm text-muted-foreground">
                         <p className="font-mono text-xs">full-featured: 175.3 → 171.4 ns Node (−2%)<br />full-featured: 190.1 → 182.8 ns browser (−4%)<br />fill: flat/slightly slower · get-hit: unchanged</p>
-                        <p>Tagged raw-key writes removed per-set key and tag allocations. The write-path premium against native LRU peers is real but small in absolute terms.</p>
+                        <p>Tagged raw-key writes removed per-set key and tag allocations — a same-tree before/after A/B, the same methodology every published number follows.</p>
                       </CardContent>
                     </Card>
                   </div>
-
-                  <Card className="mt-6 border-border bg-card overflow-hidden">
-                    <CardHeader className="border-b border-border">
-                      <CardTitle className="font-mono text-sm text-flame">Framework cache stores — Node, ns/op (1 KB, capacity 10 000)</CardTitle>
-                      <CardDescription className="text-xs">pnpm bench:framework — point operations of the real TanStack Query and SWR stores.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="pt-4">
-                      <table className="w-full text-sm text-muted-foreground">
-                        <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Blaze</th><th className="py-2 text-right">TanStack Query</th><th className="py-2 text-right">SWR</th></tr></thead>
-                        <tbody className="divide-y divide-border">
-                          <tr><td className="py-2 font-mono text-xs">warm-hit</td><td className="py-2 text-right font-mono font-semibold text-foreground">40.5</td><td className="py-2 text-right font-mono">518.7</td><td className="py-2 text-right font-mono">11.9</td></tr>
-                          <tr><td className="py-2 font-mono text-xs">miss</td><td className="py-2 text-right font-mono font-semibold text-foreground">28.2</td><td className="py-2 text-right font-mono">504.9</td><td className="py-2 text-right font-mono">11.6</td></tr>
-                          <tr><td className="py-2 font-mono text-xs">write</td><td className="py-2 text-right font-mono font-semibold text-foreground">175.3</td><td className="py-2 text-right font-mono">1831.7</td><td className="py-2 text-right font-mono">130.8</td></tr>
-                          <tr><td className="py-2 font-mono text-xs">invalidate-by-key</td><td className="py-2 text-right font-mono font-semibold text-foreground">142.7</td><td className="py-2 text-right font-mono">1 427 377.4</td><td className="py-2 text-right font-mono">100.0</td></tr>
-                        </tbody>
-                      </table>
-                      <p className="mt-4 text-xs text-muted-foreground">
-                        These are different shapes of API doing different amounts of work — TanStack's
-                        numbers include query-key hashing and query-cache bookkeeping, and a real SWR
-                        app also pays key serialisation. This is <strong className="text-foreground">not</strong>{" "}
-                        the feature-equivalent table for the headline (that is the Map / QuickLRU /
-                        lru-cache comparison above); "faster than a framework cache store" is only a
-                        claim about the store's point operations.
-                      </p>
-                    </CardContent>
-                  </Card>
 
                   {isBeta && (
                     <Card className="mt-6 border-border bg-card overflow-hidden">
@@ -2832,51 +2820,13 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                     </Card>
                   )}
 
-                  {isBeta && (
-                    <Card className="mt-6 border-border bg-card overflow-hidden">
-                      <CardHeader className="border-b border-border">
-                        <CardTitle className="font-mono text-sm text-flame">0.5.0-rc.1 vs 0.4.0 — same-machine A/B, ns/op</CardTitle>
-                        <CardDescription className="text-xs">v0.4.0 in a temporary worktree measured alternately with rc.1 on the same machine — two interleaved --quick runs per side, pooled (10 samples/row), Node v24.5.0 + headless Chrome 159. The bench adapters are byte-identical between the tags.</CardDescription>
-                      </CardHeader>
-                      <CardContent className="pt-4">
-                        <table className="w-full text-sm text-muted-foreground">
-                          <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Node (0.4.0 → rc.1)</th><th className="py-2 text-right">Browser (0.4.0 → rc.1)</th></tr></thead>
-                          <tbody className="divide-y divide-border">
-                            <tr><td className="py-2 font-mono text-xs">fill</td><td className="py-2 text-right font-mono">125.1 → 134.0 (+7.1%)</td><td className="py-2 text-right font-mono">107.9 → 108.6 (+0.6%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">get-hit</td><td className="py-2 text-right font-mono">97.0 → 97.4 (+0.4%)</td><td className="py-2 text-right font-mono">84.3 → 83.9 (−0.5%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">get-miss</td><td className="py-2 text-right font-mono">79.4 → 78.8 (−0.7%)</td><td className="py-2 text-right font-mono">63.7 → 65.9 (+3.3%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">mixed-90-10</td><td className="py-2 text-right font-mono">111.0 → 109.9 (−0.9%)</td><td className="py-2 text-right font-mono">107.0 → 109.7 (+2.6%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">full-featured</td><td className="py-2 text-right font-mono font-semibold text-foreground">169.5 → 175.3 (+3.4%)</td><td className="py-2 text-right font-mono font-semibold text-foreground">191.5 → 190.4 (−0.5%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">ttl-churn</td><td className="py-2 text-right font-mono">105.9 → 105.9 (+0.1%)</td><td className="py-2 text-right font-mono">84.8 → 87.7 (+3.4%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">eviction-pressure</td><td className="py-2 text-right font-mono">228.0 → 233.9 (+2.6%)</td><td className="py-2 text-right font-mono">206.6 → 211.0 (+2.2%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">tag-invalidation-scale</td><td className="py-2 text-right font-mono">62.4 → 61.9 (−0.7%)</td><td className="py-2 text-right font-mono">52.7 → 52.6 (−0.3%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">persistence-flush</td><td className="py-2 text-right font-mono">1.59µs → 1.62µs (+1.8%)</td><td className="py-2 text-right font-mono">1.32µs → 1.37µs (+3.8%)</td></tr>
-                            <tr><td className="py-2 font-mono text-xs">hydration</td><td className="py-2 text-right font-mono">137.5 → 139.8 (+1.6%)</td><td className="py-2 text-right font-mono">122.3 → 124.1 (+1.5%)</td></tr>
-                          </tbody>
-                        </table>
-                        <p className="mt-4 text-xs text-muted-foreground">
-                          <strong className="text-foreground">Flat — no measurable hot-path cost from 0.5.0's features.</strong>{" "}
-                          Every blaze row sits between −0.9% and +7.1% (Node) and −0.5% and +3.8%
-                          (browser), while the 28 untouched control rows (Map, QuickLRU, lru-cache)
-                          drifted median +0.2% and −1.0% on the same runs — so the single-digit
-                          deltas are machine noise, not signal. The peer-normalised{' '}
-                          <code className="font-mono text-foreground">bench:ci</code> gate passes
-                          both pairs (worst gated row +5.7% Node / +11.9% browser, inside +20%).
-                          The two new <code className="font-mono text-foreground">blaze-cache + tiered</code>{' '}
-                          rows have no 0.4.0 counterpart (tiered mode is new in 0.5.0) and stay
-                          gated against the CI baseline instead. Per persistence-flush is per record.
-                        </p>
-                      </CardContent>
-                    </Card>
-                  )}
-
                   <p className="mt-6 max-w-3xl text-muted-foreground">
                     <strong className="text-foreground">The honest caveat:</strong> the cost under
                     test is the boundary crossing and bookkeeping, not object copying — that premise
-                    was disproven. Blaze replaces a stack of application code at roughly the same
-                    cost, beats it on Node reads, and pays a write-path premium against native LRU
-                    libraries. There is no unqualified "faster than JavaScript" claim. Full
-                    methodology, hardware, raw JSON and stage-by-stage deltas live in the repo's{" "}
+                    was disproven. Every published comparison is blaze against a previous version of
+                    blaze, never against another library: a version A/B runs this same suite on two
+                    trees back to back on one machine. Full methodology, hardware, raw JSON and
+                    stage-by-stage deltas live in the repo's{" "}
                     <a href="https://github.com/blaze-cache/blaze-cache/blob/main/docs/benchmarks/RESULTS.md" target="_blank" rel="noreferrer" className="text-flame underline underline-offset-4">published results</a>.
                   </p>
                   <div className="mt-6 rounded-xl border border-border bg-card p-6 relative">

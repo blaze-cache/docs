@@ -190,7 +190,6 @@ examples/              one Vite playground per package
 benchmarks/
   cache/               pnpm bench — Node matrix, 10 scenarios × 5 payload sizes
   browser/             pnpm bench:browser — the same suite in headless Chrome
-  framework/           TanStack Query / SWR cache-store comparison
   results/             published JSON + checked-in CI baseline
 docs/                  benchmarks/RESULTS.md · plan/0.4.0-roadmap.md · security/
 .github/               rust.yml · js.yml (offline + live + bench:ci) · security.yml`;
@@ -215,7 +214,6 @@ examples/              one Vite playground per package, each with an opt-in devt
 benchmarks/
   cache/               pnpm bench — Node matrix, 10 scenarios × 5 payload sizes
   browser/             pnpm bench:browser — headless Chrome, plus --idb real-IndexedDB runs
-  framework/           TanStack Query / SWR cache-store comparison
   results/             published JSON + checked-in CI baseline
 docs/                  benchmarks/RESULTS.md · plan/0.5.0-roadmap.md · plan/0.6.0-roadmap.md · security/
 .github/               rust.yml · js.yml (offline + live + bench:ci) · security.yml`;
@@ -229,18 +227,15 @@ const COMMANDS_CURRENT: CommandInfo[] = [
   { cmd: "pnpm test", note: "cargo test --workspace" },
   { cmd: "pnpm test:js", note: "every package suite, against the built dist/" },
   { cmd: "pnpm test:live", note: "opt-in live suites against real public APIs" },
-  { cmd: "pnpm bench", note: "adapters vs React Query and SWR" },
+  { cmd: "pnpm bench", note: "Node matrix: 10 scenarios × 5 payload sizes" },
   { cmd: "pnpm lint", note: "clippy -D warnings + rustfmt + tsc --noEmit" },
   { cmd: "pnpm clean", note: "remove build outputs" },
 ];
 
-/** 0.4 adds the browser/framework benches and the same-runner A/B regression gate. */
+/** 0.4 adds the browser bench and the same-runner A/B regression gate. */
 const COMMANDS_040: CommandInfo[] = [
-  ...COMMANDS_CURRENT.map((c) =>
-    c.cmd === "pnpm bench" ? { cmd: c.cmd, note: "Node matrix: 10 scenarios × 5 payload sizes" } : c,
-  ),
+  ...COMMANDS_CURRENT,
   { cmd: "pnpm bench:browser", note: "the same matrix in headless Chrome" },
-  { cmd: "pnpm bench:framework", note: "TanStack Query / SWR cache stores" },
   { cmd: "pnpm bench:ci", note: "quick run + 20% regression gate" },
 ];
 
@@ -363,7 +358,7 @@ const BETA_RELEASE: Release = {
     "# optional: SWR config", "npm install swr",
   ],
   whatsNew: [
-    { kind: "testing", title: "0.5.0-rc.1 vs 0.4.0: same-machine A/B — flat", desc: "The committed v0.4.0 tree was built in a temporary worktree and measured alternately with rc.1 on the same machine — two interleaved --quick runs per side (pooled to 10 samples per row), in Node and headless Chrome, with bench adapters byte-identical between the tags. Every blaze row moved between −0.9% and +7.1% (Node) and −0.5% and +3.8% (browser) while untouched control adapters drifted just as much, so the honest verdict is no measurable hot-path cost from 0.5.0's features. The peer-normalised bench:ci gate passes both pairs (worst gated +5.7% / +11.9%, inside +20%); the two new tiered rows stay gated against the CI baseline. Raw JSON checked in; full methodology in RESULTS.md.", href: "#benchmarks", more: "Benchmarks", commits: ["f2e1e59"] },
+    { kind: "testing", title: "0.5.0-rc.1 vs 0.4.0: same-machine A/B — flat", desc: "The committed v0.4.0 tree was built in a temporary worktree and measured alternately with rc.1 on the same machine — two interleaved --quick runs per side (pooled to 10 samples per row), in Node and headless Chrome, with bench adapters byte-identical between the tags. Every blaze row moved between −0.9% and +7.1% (Node) and −0.5% and +3.8% (browser) while the runs' untouched control rows drifted median +0.2% / −1.0% on the same machine, so the honest verdict is no measurable hot-path cost from 0.5.0's features. The raw bench:ci gate passes both pairs (worst +8.5% Node / +5.9% browser, inside +20%); the two new tiered rows are reported, not gated. Raw JSON checked in; full methodology in RESULTS.md.", href: "#benchmarks", more: "Benchmarks", commits: ["f2e1e59"] },
     { kind: "testing", title: "0.5.0-rc.1: the release candidate", desc: "The final-test cut of 0.5.0 — no new features since beta.4, fixes only. The full matrix ran green before the tag: offline suites, browser 69/69 across Chromium/Firefox/WebKit, the same-runner `bench:ci` gate (worst gated row +16.3%, inside +20%), cargo and pnpm audits, wasm tests, and the opt-in live network suite at 5/5 after the shared-cache purge test was fixed to purge before its MISS re-read. Published under npm's `rc` dist-tag with `latest` left on 0.4.0; 0.5.0 promotes rc.1 unchanged once the upgrade notes and final matrix sign-off close.", href: "#repo", more: "Repo & Development", commits: ["81bc71b", "ac62512", "46faf8c"] },
     { kind: "new", title: "Tiered offline storage: disk is the source of truth", desc: "Opt in with `persistence: { tiered: true }` and IndexedDB stops being a mirror of memory: startup hydrates metadata only — never a value blob — and the in-memory cache becomes a bounded working set governed by SIEVE and an optional `maxBytes`. `get()` and `query()` stay synchronous and memory-only (a cold miss is normal); the new `getAsync()` and `queryAsync()` load from storage on demand. A dirty value is buffered for the flush before eviction can drop it, so a dataset far larger than `capacity` survives without loss, and `sizeHint` supplies the byte size JS cannot observe for opaque values. `stats().metadata` counts indexed rows while `restored` stays 0.", href: "#persistence", more: "Persistence", commits: ["3354e5e", "2ca29bc", "58ef9e2"] },
     { kind: "new", title: "Quota reclamation instead of a silent downgrade", desc: "`persistence.estimate()` and `persist()` wrap `navigator.storage.estimate()`/`persist()` — resolving `null` where the API does not exist and never rejecting. A flush that hits `QuotaExceededError` now reclaims expired rows first, then the oldest by write time, and retries; only a genuinely unrecoverable quota degrades to memory-only (keeping every value in memory). An optional `maxDiskBytes` budget runs the same TTL-first, age-ordered walk after flushes, paging metadata in 500-row chunks so reclaiming a huge namespace costs constant memory.", href: "#persistence", more: "Persistence", commits: ["3354e5e"] },
@@ -415,7 +410,7 @@ const PREVIOUS_RELEASE: Release = {
     "# optional: SWR config", "npm install swr",
   ],
   whatsNew: [
-    { kind: "perf", title: "The hot path stops paying for key encoding", desc: "Keys are pre-encoded into wasm memory once per distinct key and handed to the core by pointer, so a read no longer pays `passStringToWasm0`'s per-call malloc + copy + free; a delete hashes its key once instead of twice, an overwrite allocates no key at all, and the event bus short-circuits when nothing is subscribed. In the framework cache-store benchmark (50,000 × 1KB entries) warm reads dropped 21%, misses 54% and writes 26% — deletes improved 23% and now beat SWR.", href: "#core", more: "Core API", commits: ["bdbbd9f", "421aa1c", "7306899", "aff2b32"] },
+    { kind: "perf", title: "The hot path stops paying for key encoding", desc: "Keys are pre-encoded into wasm memory once per distinct key and handed to the core by pointer, so a read no longer pays `passStringToWasm0`'s per-call malloc + copy + free; a delete hashes its key once instead of twice, an overwrite allocates no key at all, and the event bus short-circuits when nothing is subscribed. In the framework cache-store benchmark (50,000 × 1KB entries) warm reads dropped 21%, misses 54%, writes 26% and deletes 23%.", href: "#core", more: "Core API", commits: ["bdbbd9f", "421aa1c", "7306899", "aff2b32"] },
     { kind: "fixed", title: "ky: the caller's MISS body stays readable", desc: "ky cancels the response an `afterResponse` hook replaces, and the MISS marker rebuild wrapped around that very body — on undici, where headers are immutable, the rebuilt response reached the caller holding an already-consumed stream (`Body is unusable`). The body is now buffered and the rebuild wraps the copy; the store tee was never affected.", href: "#ky", more: "Ky Adapter", commits: ["19346f6", "b8318e7"] },
     { kind: "testing", title: "Live suites against the real GitHub API", desc: "The ky, react-query and swr adapters plus the shared integration package now ship opt-in live tests that run the cache against api.github.com — 28 network tests on top of the offline matrix, started with `pnpm test:live`. The CI live job lists every suite, and the script builds core's dist first so a fresh clone just works.", href: "#repo", more: "Repo & Development", commits: ["ee6b193", "cbe2ac0", "5699592", "28f17f6", "db6de4a", "e9bb985"] },
     { kind: "perf", title: "TTL-free caches skip the clock in bulk reads too", desc: "`entries()`, `keys()`, `keysWithTag()` and `prune()` now share the fast path `get`/`set` already had: with no entry carrying a deadline, the monotonic clock — a `performance.now()` boundary crossing per call on wasm — is never touched. The drop log's soft cap also became a true `O(1)` `VecDeque` pop instead of a scan.", href: "#core", more: "Core API", commits: ["c00f8dd", "291cd37"] },
