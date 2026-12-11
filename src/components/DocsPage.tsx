@@ -40,9 +40,9 @@ const COMMIT_BASE = "https://github.com/blaze-cache/blaze-cache/commit/"
 /**
  * Advanced techniques: complete approaches rather than one API call, using the core alone
  * or with its adapters. `min` gates each entry to the release line that ships it: "040"
- * for the 0.4 line (every current release), "beta" for 0.5.0-beta additions.
+ * for the 0.4 line (stable and the 0.4.0 archive), "050" for 0.5.0 additions.
  */
-type Technique = { title: string; when: string; code: string; min: "040" | "beta" }
+type Technique = { title: string; when: string; code: string; min: "040" | "050" }
 type TechniqueGroup = { title: string; blurb: string; items: Technique[] }
 
 const ADVANCED_TECHNIQUES: TechniqueGroup[] = [
@@ -204,7 +204,7 @@ const cache = await createCache({ persistence: { adapter } });`,
       {
         title: "Tiered storage: disk as the source of truth",
         when: "The dataset is larger than memory, and a cold start must stay cheap.",
-        min: "beta",
+        min: "050",
         code: `const cache = await createCache({
   capacity: 1000,
   persistence: {
@@ -221,7 +221,7 @@ const page = await cache.queryAsync({ prefix: 'user:', limit: 50 });`,
       {
         title: "Survive quota pressure",
         when: "The origin is full, and a full quota should not silently disable storage.",
-        min: "beta",
+        min: "050",
         code: `const cache = await createCache({
   persistence: { tiered: true, maxDiskBytes: 256 * 1024 * 1024 },
 });
@@ -264,7 +264,7 @@ cache.get('user:42'); // Wasm hit by id, then Map.get`,
       {
         title: "Budget memory with maxBytes and sizeHint",
         when: "Tiered mode must stay inside a byte budget, not just an entry count.",
-        min: "beta",
+        min: "050",
         code: `const cache = await createCache({
   persistence: { tiered: true, maxBytes: 32 * 1024 * 1024 },
 });
@@ -282,7 +282,7 @@ cache.set('doc:1', bigObject, { sizeHint: 1_500_000 });
       {
         title: "Cursor paging that survives mutation",
         when: "Rendering a large filtered set a page at a time.",
-        min: "beta",
+        min: "050",
         code: `let cursor: string | undefined;
 for (;;) {
   const page = cache.query({ tags: { any: ['user'] }, limit: 25, cursor });
@@ -294,7 +294,7 @@ for (;;) {
       {
         title: "Read disk metadata with queryAsync",
         when: "Tiered mode, and the page is not resident in memory.",
-        min: "beta",
+        min: "050",
         code: `const page = await cache.queryAsync({ prefix: 'user:', limit: 50, withTotal: true });
 for (const row of page.items) render(row.key); // metadata only
 
@@ -313,7 +313,7 @@ const withValues = await cache.queryAsync({
       {
         title: "Devtools as an automation surface",
         when: "Scripts, e2e tests or a custom admin UI need cache mutations without a panel.",
-        min: "beta",
+        min: "050",
         code: `import { attach, createActions } from '@blaze-cache/devtools';
 
 const handle = attach(cache, { label: 'app' });
@@ -346,7 +346,7 @@ function VersionLink({ to, active, children, isNew }: { to: string; active: bool
 
 /** Sidebar group heading for a nav id — '' when the item belongs to no group.
  *  Groups must form contiguous runs of the release's nav order, otherwise a heading
- *  repeats: Core covers everything core through multi-tab, then the 0.5 beta's
+ *  repeats: Core covers everything core through multi-tab, then 0.5.0's
  *  devtools chapter gets its own heading before the benchmarks/adapters material. */
 function navGroup(id: string): string {
   if (["core", "query", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
@@ -359,19 +359,19 @@ function navGroup(id: string): string {
 
 export default function DocsPage({ release: releaseId }: { release: ReleaseId }) {
   const release = RELEASES[releaseId]
-  // Every non-legacy line — stable, the beta and the archived 0.3.0 — renders the modern adapter/API content.
+  // Every non-legacy line — stable, the archived 0.4.0 and 0.3.0 — renders the modern adapter/API content.
   const isCurrent = !release.legacy
-  // The 0.5 beta is 0.4.0 plus the devtools/query work, so it carries everything the
-  // current stable line carries: persistence, wasm loading, storage modes, multi-tab
-  // sync, benchmarks and the ofetch adapter.
-  const has040 = release.id === "stable" || release.id === "beta"
-  // Only the archived lines render an archive banner — the prerelease gets its own.
-  const isArchived = releaseId !== "stable" && releaseId !== "beta"
-  const isBeta = release.prerelease
+  // 0.5.0 is 0.4.0 plus the devtools/query/tiered work, so the stable line carries
+  // everything the 0.4 line carries: persistence, wasm loading, storage modes, multi-tab
+  // sync, benchmarks and the ofetch adapter — and so does the archived 0.4.0 line.
+  const has050 = release.id === "stable"
+  const has040 = has050 || release.id === "previous"
+  // Only the archived lines render an archive banner.
+  const isArchived = releaseId !== "stable"
   // The sections rendered here (persistence, wasm, storage, multi-tab, benchmarks,
-  // ofetch, subscriptions) were introduced by the 0.4 line — on the prerelease route
-  // `release.version` is 0.5.0-rc, so name the line that actually added them.
-  const newIn = isBeta ? "0.4.0" : release.version
+  // ofetch, subscriptions) were introduced by the 0.4 line — name the line that
+  // actually added them, even when the page documents a later one.
+  const newIn = has040 ? "0.4.0" : release.version
   const navItems = release.nav
   const quickStart = release.quickStart.join("\n")
   // The core example doubles as the wasm-loading story: 0.4 points at one explicit
@@ -626,9 +626,9 @@ pnpm bench:ci         # --quick run + 20% regression gate
       ? `Blaze Cache ${r.version} (prerelease) — Docs`
       : isArchived
         ? `Blaze Cache ${r.version} (archive) — Docs`
-        : "Blaze Cache 0.4.0 — Full-Featured Client-Side Cache"
+        : "Blaze Cache 0.5.0 — Full-Featured Client-Side Cache"
     const routePath =
-      releaseId === "beta" ? "/beta" : releaseId === "stable" ? "/" : releaseId === "previous" ? "/0.3.0" : "/0.2.5"
+      releaseId === "stable" ? "/" : releaseId === "previous" ? "/0.4.0" : releaseId === "older" ? "/0.3.0" : "/0.2.5"
     const canonical = `https://blaze-cache.github.io${import.meta.env.BASE_URL.replace(/\/+$/, "")}${routePath}`
     const setMeta = (selector: string, attr: "content" | "href", value: string) => {
       document.querySelector(selector)?.setAttribute(attr, value)
@@ -736,13 +736,13 @@ pnpm bench:ci         # --quick run + 20% regression gate
             <Badge>{release.badge}</Badge>
             {release.isNew && <Badge variant="outline" className="border-primary text-flame">new</Badge>}
           </div>
-          {/* Version switcher — the prerelease route tracks npm's `rc` tag, stable tracks
-              `latest`, and the two older lines are archived routes. Labels come from the release
-              record, so a version bump happens in exactly one place. */}
+          {/* Version switcher — the stable route tracks npm's `latest`, the two archived
+              stable lines sit behind it, and 0.2.5 is the legacy line. Labels come from
+              the release record, so a version bump happens in exactly one place. */}
           <nav aria-label="Documentation version" className="hidden items-center gap-1 rounded-lg border border-border bg-card p-0.5 px-3 lg:flex">
-            <VersionLink to="/beta" active={releaseId === "beta"}>{RELEASES.beta.badge}</VersionLink>
             <VersionLink to="/" active={releaseId === "stable"} isNew>{RELEASES.stable.badge}</VersionLink>
-            <VersionLink to="/0.3.0" active={releaseId === "previous"}>{RELEASES.previous.badge}</VersionLink>
+            <VersionLink to="/0.4.0" active={releaseId === "previous"}>{RELEASES.previous.badge}</VersionLink>
+            <VersionLink to="/0.3.0" active={releaseId === "older"}>{RELEASES.older.badge}</VersionLink>
             <VersionLink to="/0.2.5" active={releaseId === "legacy"}>{RELEASES.legacy.badge}</VersionLink>
           </nav>
           <div className="ml-auto flex items-center gap-3">
@@ -775,9 +775,9 @@ pnpm bench:ci         # --quick run + 20% regression gate
             <div className="mt-6 border-t border-border pt-5">
               <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Docs version</p>
               <div className="flex flex-wrap gap-2 px-1">
-                <VersionLink to="/beta" active={releaseId === "beta"}>{RELEASES.beta.badge}</VersionLink>
                 <VersionLink to="/" active={releaseId === "stable"} isNew>{RELEASES.stable.badge}</VersionLink>
-                <VersionLink to="/0.3.0" active={releaseId === "previous"}>{RELEASES.previous.badge}</VersionLink>
+                <VersionLink to="/0.4.0" active={releaseId === "previous"}>{RELEASES.previous.badge}</VersionLink>
+                <VersionLink to="/0.3.0" active={releaseId === "older"}>{RELEASES.older.badge}</VersionLink>
                 <VersionLink to="/0.2.5" active={releaseId === "legacy"}>{RELEASES.legacy.badge}</VersionLink>
               </div>
             </div>
@@ -790,7 +790,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
 
       <div className="mx-auto max-w-7xl px-6 py-12 lg:py-16">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-[260px_1fr]">
-          {/* Sidebar — sticky and vertically scrollable: the 0.4 route lists 22
+          {/* Sidebar — sticky and vertically scrollable: the current route lists 27
               sections, which can exceed a short viewport. The scrollbar itself is
               hidden (still wheel/trackpad/keyboard scrollable). */}
           <aside className="hidden lg:block">
@@ -825,13 +825,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
 
           <main className="min-w-0">
             {/* Which release these docs describe */}
-            {isBeta ? (
-              <div className="mb-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-600/50 bg-card px-5 py-4 text-sm text-muted-foreground">
-                <Badge variant="outline" className="border-amber-600/60 text-amber-700 dark:text-amber-300">{release.installTag.replace(/^@/, "") || "prerelease"}</Badge>
-                <span>These docs describe <strong>{release.badge}</strong>, a prerelease — install it with <code className="font-mono text-foreground">{release.installTag}</code>, or leave the tag off for the stable release.</span>
-                <Link to="/" className="font-medium text-flame underline underline-offset-4 hover:text-foreground">Stable docs are {RELEASES.stable.badge} →</Link>
-              </div>
-            ) : isArchived ? (
+            {isArchived ? (
               <div className="mb-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
                 <Badge variant="outline">archive</Badge>
                 <span>These docs describe <strong>{release.badge}</strong>, an earlier release.</span>
@@ -841,7 +835,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
               <div className="mb-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/40 bg-card px-5 py-4 text-sm text-muted-foreground">
                 <Badge variant="outline">stable</Badge>
                 <Badge variant="outline" className="border-primary text-flame">new</Badge>
-                <span>Documenting the latest release, <strong className="text-foreground">{release.badge}</strong> — published benchmarks, opt-in memory modes, multi-tab sync and a faster write path.</span>
+                <span>Documenting the latest release, <strong className="text-foreground">{release.badge}</strong> — devtools, the cursor query API, tiered offline storage and published benchmarks.</span>
                 <a href="#whatsnew" className="font-medium text-flame underline underline-offset-4 hover:text-foreground">See what's new →</a>
               </div>
             )}
@@ -1159,8 +1153,8 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                 <Separator className="my-16 bg-border" />
               </>
 
-            {/* Typed Query API — the 0.5 beta's own section, with its runnable example */}
-            {isBeta && (
+            {/* Typed Query API — the 0.5 line's own section, with its runnable example */}
+            {has050 && (
               <>
                 <section id="query" className="mb-20 scroll-mt-28">
                   <div className="flex items-center gap-3 mb-6">
@@ -1217,8 +1211,8 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
-            {/* The frozen shared contract — the 0.5 beta's server-safe subpath */}
-            {isBeta && (
+            {/* The frozen shared contract — the 0.5 line's server-safe subpath */}
+            {has050 && (
               <>
                 <section id="shared" className="mb-20 scroll-mt-28">
                   <div className="flex items-center gap-3 mb-6">
@@ -1311,7 +1305,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       { name: "writeMode", sig: "'debounce' | 'immediate'", desc: "'debounce' (default) waits debounceMs; 'immediate' flushes on the next task after a mutation, still coalescing everything written within it into one pass." },
                       { name: "onError", sig: "(error) => void", desc: "Receives failures nobody awaited — the timer's flush, the pagehide flush, a startup that fell back to memory-only. Awaited calls still reject. Default: console.error." },
                       { name: "onActivity", sig: "(activity) => void", desc: "Hydrate and flush start/finish, passes aborted by a rotation, rotations and errors — a channel deliberately separate from the cache's event bus." },
-                      ...(isBeta
+                      ...(has050
                         ? [
                             { name: "tiered", sig: "boolean = false", desc: "Opt in to tiered offline storage: storage is the source of truth and memory is a bounded working set. Hydration loads metadata only; getAsync()/queryAsync() load values on demand, while get()/query() stay synchronous and memory-only." },
                             { name: "maxBytes", sig: "number", desc: "Tiered only: approximate byte budget for values resident in memory. Dirty values are flushed before eviction, so the budget never loses data; SetOptions.sizeHint supplies the size of opaque values (JS cannot measure them)." },
@@ -1336,7 +1330,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     <code>create</code> rather than misbehaving later.
                   </p>
 
-                  {isBeta && (
+                  {has050 && (
                     <>
                     <h4 className="mt-10 mb-4 text-xl font-bold font-mono tracking-tight">Tiered offline storage</h4>
                     <p className="max-w-3xl text-muted-foreground">
@@ -1398,7 +1392,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                   <h4 className="mt-10 mb-4 text-xl font-bold font-mono tracking-tight">The control API: cache.persistence</h4>
                   <Card className="border-border bg-card overflow-hidden">
                     <CardHeader className="border-b border-border">
-                      <code className="font-mono text-sm text-flame">flush · clear · hydrate · stats · rotate{isBeta ? " · estimate · persist" : ""}</code>
+                      <code className="font-mono text-sm text-flame">flush · clear · hydrate · stats · rotate{has050 ? " · estimate · persist" : ""}</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
                       <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{controlExample}</code></pre><CopyButton text={controlExample} />
@@ -1643,8 +1637,8 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
-            {/* Devtools — the 0.5 beta's zero-cost observability section */}
-            {isBeta && (
+            {/* Devtools — the 0.5 line's zero-cost observability section */}
+            {has050 && (
               <>
                 <section id="devtools" className="mb-20 scroll-mt-28">
                   <div className="flex items-center gap-3 mb-6">
@@ -1702,8 +1696,8 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
-            {/* React Panel — beta.2's in-app UI, tab-attributed actions and paged disk reads */}
-            {isBeta && (
+            {/* React Panel — the in-app UI, tab-attributed actions and paged disk reads */}
+            {has050 && (
               <>
                 <section id="panel" className="mb-20 scroll-mt-28">
                   <div className="flex items-center gap-3 mb-6">
@@ -1796,8 +1790,8 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
-            {/* Cross-tab aggregation — beta.3's multi-tab observability and transport seam */}
-            {isBeta && (
+            {/* Cross-tab aggregation — multi-tab observability and transport seam */}
+            {has050 && (
               <>
                 <section id="crosstab" className="mb-20 scroll-mt-28">
                   <div className="flex items-center gap-3 mb-6">
@@ -2557,7 +2551,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                 </p>
                 <div className="space-y-12">
                   {ADVANCED_TECHNIQUES.map((group) => {
-                    const items = group.items.filter((item) => (item.min === "beta" ? isBeta : has040))
+                    const items = group.items.filter((item) => (item.min === "050" ? has050 : has040))
                     if (items.length === 0) return null
                     return (
                       <div key={group.title}>
@@ -2722,8 +2716,8 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
             <Separator className="my-16 bg-border" />
 
             {/* Benchmarks — the 0.4 line’s published numbers next to the repo material
-                they link into; the headline is the version A/B (0.5.0-rc.1 vs 0.4.0,
-                same machine) and the prerelease route adds the real-IDB card. */}
+                they link into; the headline is the version A/B (0.5.0 vs 0.4.0,
+                same machine) and the real-IDB card. */}
             {has040 && (
               <>
                 <section id="benchmarks" className="mb-20 scroll-mt-28">
@@ -2745,12 +2739,12 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                   </p>
                   <Card className="border-border bg-card overflow-hidden">
                     <CardHeader className="border-b border-border">
-                      <CardTitle className="font-mono text-sm text-flame">0.5.0-rc.1 vs 0.4.0 — same-machine A/B, ns/op</CardTitle>
-                      <CardDescription className="text-xs">v0.4.0 in a temporary worktree measured alternately with rc.1 on the same machine — two interleaved --quick runs per side, pooled (10 samples/row), Node v24.5.0 + headless Chrome 159. The bench adapters are byte-identical between the tags.</CardDescription>
+                      <CardTitle className="font-mono text-sm text-flame">0.5.0 vs 0.4.0 — same-machine A/B, ns/op</CardTitle>
+                      <CardDescription className="text-xs">v0.4.0 in a temporary worktree measured alternately with the 0.5.0 release candidate (rc.1 — 0.5.0 promotes it unchanged) on the same machine — two interleaved --quick runs per side, pooled (10 samples/row), Node v24.5.0 + headless Chrome 159. The bench adapters are byte-identical between the tags.</CardDescription>
                     </CardHeader>
                     <CardContent className="pt-4">
                       <table className="w-full text-sm text-muted-foreground">
-                        <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Node (0.4.0 → rc.1)</th><th className="py-2 text-right">Browser (0.4.0 → rc.1)</th></tr></thead>
+                        <thead><tr className="border-b border-border text-left"><th className="py-2">Scenario</th><th className="py-2 text-right">Node (0.4.0 → 0.5.0)</th><th className="py-2 text-right">Browser (0.4.0 → 0.5.0)</th></tr></thead>
                         <tbody className="divide-y divide-border">
                           <tr><td className="py-2 font-mono text-xs">fill</td><td className="py-2 text-right font-mono">125.1 → 134.0 (+7.1%)</td><td className="py-2 text-right font-mono">107.9 → 108.6 (+0.6%)</td></tr>
                           <tr><td className="py-2 font-mono text-xs">get-hit</td><td className="py-2 text-right font-mono">97.0 → 97.4 (+0.4%)</td><td className="py-2 text-right font-mono">84.3 → 83.9 (−0.5%)</td></tr>
@@ -2795,7 +2789,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                     </Card>
                   </div>
 
-                  {isBeta && (
+                  {has050 && (
                     <Card className="mt-6 border-border bg-card overflow-hidden">
                       <CardHeader className="border-b border-border">
                         <CardTitle className="font-mono text-sm text-flame">Real IndexedDB — ms, median of 7 passes (5 at 100k)</CardTitle>

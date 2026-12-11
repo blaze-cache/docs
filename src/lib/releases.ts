@@ -1,7 +1,7 @@
 /**
  * One entry per published release of the library.
  */
-export type ReleaseId = "stable" | "previous" | "legacy" | "beta";
+export type ReleaseId = "stable" | "previous" | "older" | "legacy";
 export interface NavItem { id: string; label: string; }
 export interface MethodInfo { name: string; sig: string; desc: string; isNew?: boolean; }
 export interface CommandInfo { cmd: string; note: string; }
@@ -63,12 +63,12 @@ const NAV_040: NavItem[] = [
   ...NAV_CURRENT.slice(15), // repo
 ];
 
-/** The 0.5 beta inserts its typed query and shared-contract sections right after the
+/** The 0.5.0 nav inserts its typed query and shared-contract sections right after the
  *  core material so the Core group stays contiguous, then the devtools sections
  *  beta.1–beta.3 added (headless observability, the panel, cross-tab) run together as
  *  their own sidebar group between multi-tab and the adapters.
  */
-const NAV_BETA: NavItem[] = [
+const NAV_050: NavItem[] = [
   ...NAV_040.slice(0, 4), // overview … core (events render beneath it)
   { id: "query", label: "Typed Query API" },
   { id: "shared", label: "Shared Contract" },
@@ -194,7 +194,7 @@ benchmarks/
 docs/                  benchmarks/RESULTS.md · plan/0.4.0-roadmap.md · security/
 .github/               rust.yml · js.yml (offline + live + bench:ci) · security.yml`;
 
-/** The 0.5.0-beta layout adds the devtools packages, the query engine and the
+/** The 0.5.0 layout adds the devtools packages, the query engine and the
  *  schema-v2 IndexedDB scan path to the 0.4 tree. */
 const LAYOUT_050 = `crates/
   blaze-cache-core/    Rust engine: slab, SIEVE queue, tags, TTL, stats, bytes arena, opt-in indexes
@@ -265,12 +265,12 @@ const EXAMPLES_LEGACY: ExampleInfo[] = [
   { dir: "examples/browser", cmd: "pnpm dev", note: "The one browser example the 0.2 line shipped with" },
 ];
 
-// The current stable release: published on npm as 0.4.0 under the `latest` dist-tag, so
-// every install command below is untagged (`installTag` stays empty). It carries the whole
-// 0.4 line: published benchmarks, opt-in memory modes, multi-tab sync and a final
+// The previous stable line, archived at /0.4.0 after 0.5.0 became current. Kept as it
+// shipped: untagged installs, the 0.4 What's New set and every section the 0.4 line
+// rendered — published benchmarks, opt-in memory modes, multi-tab sync and a final
 // write-path tuning pass, on top of the persistence/adapters work first staged in beta.
-const CURRENT_RELEASE: Release = {
-  id: "stable", version: "0.4.0", badge: "v0.4.0", legacy: false, prerelease: false, isNew: true, installTag: "",
+const PREVIOUS_RELEASE: Release = {
+  id: "previous", version: "0.4.0", badge: "v0.4.0", legacy: false, prerelease: false, isNew: false, installTag: "",
   metaDescription: "Blaze Cache 0.4.0: published Node and browser benchmarks, zero-copy bytes mode, opt-in JS-authoritative storage, multi-tab synchronization, hardened IndexedDB persistence, value subscriptions, and adapters for axios, fetch, ky, ofetch, React Query and SWR — powered by Rust and WebAssembly.",
   tests: { total: 600, detail: "479 package/integration · 27 benchmark-suite checks · 57 Rust engine · 5 allocation · 4 doctests · 28 wasm" },
   packages: [
@@ -315,20 +315,21 @@ const CURRENT_RELEASE: Release = {
   commands: COMMANDS_040, examples: EXAMPLES_CURRENT, layout: LAYOUT_040,
 };
 
-// The 0.5.0 prerelease line: 0.4.0 plus the devtools registry, the typed query API with
-// opt-in indexes and the wasm-free shared contract subpath (beta.1), then the React panel,
-// the tab-attributed action layer and IndexedDB schema v2 disk queries (beta.2), then
-// cross-tab aggregation, boundary hardening and the real-browser Playwright suite (beta.3),
-// then tiered offline storage (beta.4): metadata-only hydrate, getAsync()/queryAsync(), a
-// bounded working set, quota reclamation and invalidate-only cross-tab propagation — and
-// finally 0.5.0-rc.1, the test-only release candidate (no new features; the full final-test
-// matrix green: offline, browser 69/69 across Chromium/Firefox/WebKit, bench:ci, audits,
+// The current stable release: 0.4.0 plus the devtools registry, the typed query API with
+// opt-in indexes and the wasm-free shared contract subpath (beta.1), the React panel, the
+// tab-attributed action layer and IndexedDB schema v2 disk queries (beta.2), cross-tab
+// aggregation, boundary hardening and the real-browser Playwright suite (beta.3), tiered
+// offline storage (beta.4): metadata-only hydrate, getAsync()/queryAsync(), a bounded
+// working set, quota reclamation and invalidate-only cross-tab propagation — and finally
+// 0.5.0-rc.1, the test-only release candidate, promoted unchanged: the full final-test
+// matrix green (offline, browser 69/69 across Chromium/Firefox/WebKit, bench:ci, audits,
 // and the opt-in live network suite).
-// Served on /beta (alias /rc) under npm's `rc` dist-tag, so every install command below
-// carries @rc. It renders the whole 0.4 page — nothing the stable route documents was removed.
-const BETA_RELEASE: Release = {
-  id: "beta", version: "0.5.0-rc.1", badge: "v0.5.0-rc.1", legacy: false, prerelease: true, isNew: false, installTag: "@rc",
-  metaDescription: "Blaze Cache 0.5.0-rc.1 release candidate documentation: tiered offline storage (metadata-only hydrate, getAsync/queryAsync, a bounded working set with sizeHint, maxDiskBytes reclamation and quota recovery), the @blaze-cache/devtools-react React panel and headless useDevtools() hook, cross-tab aggregation with HLC stale-drop, the typed query API with opt-in indexes and cursor paging, IndexedDB schema v2 with paged scan() disk queries, the wasm-free @blaze-cache/core/shared subpath, and a Playwright suite across Chromium, Firefox and WebKit — powered by Rust and WebAssembly.",
+// Published on npm as 0.5.0 under the `latest` dist-tag, so every install command below is
+// untagged (`installTag` stays empty). It renders the whole 0.4 page — nothing the
+// archived route documents was removed.
+const CURRENT_RELEASE: Release = {
+  id: "stable", version: "0.5.0", badge: "v0.5.0", legacy: false, prerelease: false, isNew: true, installTag: "",
+  metaDescription: "Blaze Cache 0.5.0: a devtools panel with cross-tab monitoring, the typed query API with opt-in indexes and cursor paging, tiered offline storage (metadata-only hydrate, getAsync/queryAsync, a bounded working set and quota reclamation), IndexedDB schema v2 with paged scan() queries, the wasm-free @blaze-cache/core/shared subpath, published Node and browser benchmarks, and adapters for axios, fetch, ky, ofetch, React Query and SWR — powered by Rust and WebAssembly.",
   tests: { total: 884, detail: "621 package/integration · 41 live network (opt-in) · 34 benchmark-suite checks · 67 Rust engine · 7 allocation · 4 doctests · 29 wasm · 69 browser · 12 privacy gate" },
   packages: [
     { pkg: "@blaze-cache/core", note: "Cache engine (Wasm + TS bindings)", peers: "None" },
@@ -342,24 +343,24 @@ const BETA_RELEASE: Release = {
     { pkg: "@blaze-cache/swr", note: "SWR persist + hook", peers: "swr >= 2" },
   ],
   quickStart: [
-    "# core is the only package you must install", "npm install @blaze-cache/core@rc", "",
+    "# core is the only package you must install", "npm install @blaze-cache/core", "",
     "# optional: read-only observability for the cache",
-    "npm install @blaze-cache/devtools@rc",
+    "npm install @blaze-cache/devtools",
     "# optional: the in-app React panel + headless hook (needs react, react-dom)",
-    "npm install @blaze-cache/devtools-react@rc", "",
+    "npm install @blaze-cache/devtools-react", "",
     "# then only the integrations you use",
-    "npm install @blaze-cache/axios@rc",
-    "npm install @blaze-cache/fetch@rc",
-    "npm install @blaze-cache/ky@rc",
-    "npm install @blaze-cache/ofetch@rc",
-    "npm install @blaze-cache/react-query@rc",
-    "npm install @blaze-cache/swr@rc", "",
+    "npm install @blaze-cache/axios",
+    "npm install @blaze-cache/fetch",
+    "npm install @blaze-cache/ky",
+    "npm install @blaze-cache/ofetch",
+    "npm install @blaze-cache/react-query",
+    "npm install @blaze-cache/swr", "",
     "# peers — only for the adapters above", "npm install axios", "npm install ky", "npm install ofetch", "npm install @tanstack/react-query", "",
     "# optional: SWR config", "npm install swr",
   ],
   whatsNew: [
-    { kind: "testing", title: "0.5.0-rc.1 vs 0.4.0: same-machine A/B — flat", desc: "The committed v0.4.0 tree was built in a temporary worktree and measured alternately with rc.1 on the same machine — two interleaved --quick runs per side (pooled to 10 samples per row), in Node and headless Chrome, with bench adapters byte-identical between the tags. Every blaze row moved between −0.9% and +7.1% (Node) and −0.5% and +3.8% (browser) while the runs' untouched control rows drifted median +0.2% / −1.0% on the same machine, so the honest verdict is no measurable hot-path cost from 0.5.0's features. The raw bench:ci gate passes both pairs (worst +8.5% Node / +5.9% browser, inside +20%); the two new tiered rows are reported, not gated. Raw JSON checked in; full methodology in RESULTS.md.", href: "#benchmarks", more: "Benchmarks", commits: ["f2e1e59"] },
-    { kind: "testing", title: "0.5.0-rc.1: the release candidate", desc: "The final-test cut of 0.5.0 — no new features since beta.4, fixes only. The full matrix ran green before the tag: offline suites, browser 69/69 across Chromium/Firefox/WebKit, the same-runner `bench:ci` gate (worst gated row +16.3%, inside +20%), cargo and pnpm audits, wasm tests, and the opt-in live network suite at 5/5 after the shared-cache purge test was fixed to purge before its MISS re-read. Published under npm's `rc` dist-tag with `latest` left on 0.4.0; 0.5.0 promotes rc.1 unchanged once the upgrade notes and final matrix sign-off close.", href: "#repo", more: "Repo & Development", commits: ["81bc71b", "ac62512", "46faf8c"] },
+    { kind: "testing", title: "0.5.0 vs 0.4.0: same-machine A/B — flat", desc: "The committed v0.4.0 tree was built in a temporary worktree and measured alternately with the 0.5.0 release candidate (rc.1 — 0.5.0 promotes it unchanged) on the same machine — two interleaved --quick runs per side (pooled to 10 samples per row), in Node and headless Chrome, with bench adapters byte-identical between the tags. Every blaze row moved between −0.9% and +7.1% (Node) and −0.5% and +3.8% (browser) while the runs' untouched control rows drifted median +0.2% / −1.0% on the same machine, so the honest verdict is no measurable hot-path cost from 0.5.0's features. The raw bench:ci gate passes both pairs (worst +8.5% Node / +5.9% browser, inside +20%); the two new tiered rows are reported, not gated. Raw JSON checked in; full methodology in RESULTS.md.", href: "#benchmarks", more: "Benchmarks", commits: ["f2e1e59"] },
+    { kind: "testing", title: "0.5.0: rc.1 promoted unchanged", desc: "0.5.0 is the release candidate with nothing changed but the version number — the full final-test matrix ran green before the tag: offline suites, browser 69/69 across Chromium/Firefox/WebKit, the same-runner `bench:ci` gate (worst gated row +16.3%, inside +20%), cargo and pnpm audits, wasm tests, and the opt-in live network suite at 5/5 after the shared-cache purge test was fixed to purge before its MISS re-read. Everything new is additive and backward-compatible with 0.4.0: no breaking API changes, no migration required.", href: "#repo", more: "Repo & Development", commits: ["41fdb67", "81bc71b"] },
     { kind: "new", title: "Tiered offline storage: disk is the source of truth", desc: "Opt in with `persistence: { tiered: true }` and IndexedDB stops being a mirror of memory: startup hydrates metadata only — never a value blob — and the in-memory cache becomes a bounded working set governed by SIEVE and an optional `maxBytes`. `get()` and `query()` stay synchronous and memory-only (a cold miss is normal); the new `getAsync()` and `queryAsync()` load from storage on demand. A dirty value is buffered for the flush before eviction can drop it, so a dataset far larger than `capacity` survives without loss, and `sizeHint` supplies the byte size JS cannot observe for opaque values. `stats().metadata` counts indexed rows while `restored` stays 0.", href: "#persistence", more: "Persistence", commits: ["3354e5e", "2ca29bc", "58ef9e2"] },
     { kind: "new", title: "Quota reclamation instead of a silent downgrade", desc: "`persistence.estimate()` and `persist()` wrap `navigator.storage.estimate()`/`persist()` — resolving `null` where the API does not exist and never rejecting. A flush that hits `QuotaExceededError` now reclaims expired rows first, then the oldest by write time, and retries; only a genuinely unrecoverable quota degrades to memory-only (keeping every value in memory). An optional `maxDiskBytes` budget runs the same TTL-first, age-ordered walk after flushes, paging metadata in 500-row chunks so reclaiming a huge namespace costs constant memory.", href: "#persistence", more: "Persistence", commits: ["3354e5e"] },
     { kind: "new", title: "Cross-tab in tiered mode: invalidations, never payloads", desc: "Tiered mode defaults the sync strategy to `invalidate`: tabs exchange tombstones and HLC versions, never a value, so a hidden tab cannot resurrect an older value or flood the channel. A delete of a key this tab never held in memory (normal when disk is authoritative) removes the stored row and still tombstones it to peers, while tag invalidation sweeps stored rows too and async reads refuse a tag until its sweep lands. The new Playwright tiered suite proves all three across two real tabs.", href: "#multitab", more: "Multi-Tab", commits: ["04ea456", "a2e0837"] },
@@ -371,7 +372,7 @@ const BETA_RELEASE: Release = {
     { kind: "new", title: "New package: `@blaze-cache/devtools-react`", desc: "The in-app panel plus the headless `useDevtools()` hook that feeds it — both inert until a cache is attached. The hook returns `{ caches, selected, snapshot, events, actions, attach, detach, commit, loadMore }` so an app can build its own UI; `<DevtoolsPanel cache={cache} />` gives you the built one: a cache selector, overview cards, a filtered live event feed, an entry table with TTL countdown, tags and a value inspector, and a persistence tab with flush, hydrate and rotate. Destructive actions confirm first, a production build renders nothing unless `enabled: true` says otherwise, and a declarative shortcut (`'mod+shift+k'`) toggles it in development. All seven Vite examples wire it behind a dev-only flag, and `pnpm dev:devtools` runs a dedicated playground.", href: "#panel", more: "React Panel", commits: ["687ba93", "e650770", "1a495b9"] },
     { kind: "new", title: "Mutation actions, attributed to the tab", desc: "`@blaze-cache/devtools` gains a headless action layer with no UI attached: `get`/`peek`/`summary` plus `set` (JSON or text, with TTL and tags), `delete`, `clear`, `invalidateTags`, `prune`, `touch`, `resetStats`, `flush`, `hydrate` and `rotate`. Every action runs through the same internal path as a local mutation and carries this tab's `clientId`, so 0.4.0's multi-tab sync broadcasts a panel edit exactly like an application write. Reads never move the counters, persistence actions reject with one clear error when the cache has no persistence, and the store's `commit()` applies the mutation, flushes pending writes, then refreshes — a fresh edit is never rendered from a stale page.", href: "#panel", more: "React Panel", commits: ["e76bd55", "d2eda7e"] },
     { kind: "new", title: "IndexedDB schema v2: paged on-disk queries", desc: "`scan(filter, { cursor, limit })` joins `CachePersistence` as an optional method, so custom adapters keep working unchanged. It walks cursors over the new `tags` (multiEntry) and `expiresAt` indexes and returns metadata rows only — no `getAll()`, no structured-cloned value, because payloads moved out-of-line into a companion `values` store. v1 rows migrate eagerly inside `onupgradeneeded` (cursor-based and abortable), a namespace written by a newer schema resets loudly instead of being misread, and a database written at a newer version opens without a VersionError. The panel's entry table reads `scan()` pages — a 100k-entry cache never becomes a 100k-row array in the UI — with a bounded `entries()` snapshot as the fallback for adapters that lack it.", href: "#panel", more: "React Panel", commits: ["b151991"] },
-    { kind: "testing", title: "Real-IDB benchmark harness", desc: "`benchmarks/browser` gained real-IndexedDB flush and hydration scenarios measured through the actual browser storage, labelled beside the in-memory rows so the two are never conflated, plus a `--idb` CLI mode (`pnpm bench:browser -- --idb`) to run them alone. Beta.4 publishes the numbers with hardware, adapter and spread.", href: "#benchmarks", more: "Benchmarks", commits: ["b669103"] },
+    { kind: "testing", title: "Real-IDB benchmark harness", desc: "`benchmarks/browser` gained real-IndexedDB flush and hydration scenarios measured through the actual browser storage, labelled beside the in-memory rows so the two are never conflated, plus a `--idb` CLI mode (`pnpm bench:browser -- --idb`) to run them alone. 0.5.0-beta.4 published the numbers with hardware, adapter and spread.", href: "#benchmarks", more: "Benchmarks", commits: ["b669103"] },
     { kind: "new", title: "New package: `@blaze-cache/devtools`", desc: "Zero-cost-by-default observability. `attach(cache, { label? })` returns a handle with `detach`, `list` and `dispose`; the registry listens on wildcard events through a weak reference and `dispose()` removes every listener, so the drop log switches back off. Snapshots are built on demand — never on the hot path — with `maxEntries` / `maxValueBytes` caps and explicit truncation markers, values are cloned-or-described through a safe summarizer (`BigInt`, cycles, nested secrets redacted), and a versioned `{ protocol: 1, tabId, cacheId, kind }` envelope carries snapshots, events and actions to any transport.", href: "#devtools", more: "Devtools", commits: ["06023b0", "869f81a", "bf61eda", "7819be6", "985cff8"] },
     { kind: "new", title: "Typed query API: `query()`, `queryKeys()`, `count()`", desc: "Paged lookups over prefix, tags, a TTL range or a key allow-list. `limit` is required, the opaque `cursor` resumes after the last key and survives that key's deletion, `includeValues` returns rows only alongside both `maxEntries` and `maxValueBytes` caps, `withTotal` adds a count pass, and `truncated` says when the caps cut a page short — so a consumer can never mistake a capped page for the end of the results. The wasm bindings expose the same query across the boundary.", href: "#query", more: "Typed Query API", commits: ["967419c", "b96387d", "a5dac81"] },
     { kind: "new", title: "Opt-in indexes, zero cost when off", desc: "`indexes: true` builds prefix, tag and TTL indexes and backfills them once. With indexes off the hot path pays nothing, and `query()` refuses to guess: without an indexed constraint it throws unless the filter explicitly opts into `fullScan: true`. Indexed pages seek to the first match and stop at the first extra one, and allocation tests pin both the off path (zero) and the on path (backfill + one page).", href: "#query", more: "Typed Query API", commits: ["36bb58b", "dcb54bb"] },
@@ -379,15 +380,15 @@ const BETA_RELEASE: Release = {
     { kind: "new", title: "`invalidate` events now carry `tags`", desc: "The `invalidate` event and `CacheChange` gained a `tags` array alongside `keys`: listeners run after the entries are gone, so `tagsOf(key)` could not recover them after the fact. Additive — existing listeners keep working — and the only shape change in 0.5.0.", href: "#events", more: "Events", commits: ["967419c"] },
     { kind: "testing", title: "884 automated checks, all green", desc: "621 offline package and integration tests — among them the tiered suites (metadata-only hydrate, bounded working set, quota reclamation, cross-tab tombstones) plus the regression suites pinning the hostile-payload validation, the extend-only redaction and the cross-tab store lifecycle — plus 41 opt-in live network tests, 34 benchmark-suite checks, 67 Rust engine tests, 7 allocation tests (indexes both on and off), 4 doctests, 29 wasm-binding tests, the Playwright browser suite (including the three tiered cross-tab scenarios) and the 12-test privacy gate. The live suites hit real public APIs and stay opt-in; the same-runner A/B bench gate now scores the tiered hot path too.", href: "#repo", more: "Repo & Development", commits: ["1a495b9", "47682c5", "d49f7a4", "9f39d1a"] },
   ],
-  nav: NAV_BETA,
+  nav: NAV_050,
   coreMethods: [...CORE_METHODS, ...INTROSPECTION.map((m) => ({ ...m, isNew: false })), ...SUBSCRIPTIONS.map((m) => ({ ...m, isNew: false })), ...STORAGE_METHODS.map((m) => ({ ...m, isNew: false })), ...QUERY_METHODS, ...TIERED_METHODS],
   commands: COMMANDS_040, examples: EXAMPLES_CURRENT, layout: LAYOUT_050,
 };
 
-// The previous stable line, archived at /0.3.0 after 0.4.0 became current. Kept as it
+// The 0.3.0 line, archived at /0.3.0 after 0.4.0 became current. Kept as it
 // shipped: untagged installs, the 0.3 What's New set and no 0.4-only sections.
-const PREVIOUS_RELEASE: Release = {
-  id: "previous", version: "0.3.0", badge: "v0.3.0", legacy: false, prerelease: false, isNew: false, installTag: "",
+const OLDER_RELEASE: Release = {
+  id: "older", version: "0.3.0", badge: "v0.3.0", legacy: false, prerelease: false, isNew: false, installTag: "",
   metaDescription: "A full-featured client-side cache for the browser: TTL, tags, SIEVE eviction, and IndexedDB persistence, powered by Rust and WebAssembly. Synchronous reads, a drop-in fetch() replacement, axios, ky and SWR adapters, and TanStack Query integration.",
   tests: { total: 350, detail: "286 JS · 43 Rust engine · 4 doctests · 17 wasm" },
   packages: [
@@ -431,9 +432,9 @@ const PREVIOUS_RELEASE: Release = {
 
 
 export const RELEASES: Record<ReleaseId, Release> = {
-  beta: BETA_RELEASE,
   stable: CURRENT_RELEASE,
   previous: PREVIOUS_RELEASE,
+  older: OLDER_RELEASE,
   legacy: {
     id: "legacy", version: "0.2.5", badge: "v0.2.5", legacy: true, prerelease: false, isNew: false, installTag: "",
     metaDescription: "Documentation for Blaze Cache 0.2.5, an archived release: TTLs, tags, SIEVE eviction, IndexedDB persistence, and the axios, fetch, TanStack Query and SWR integrations.",
