@@ -1,12 +1,17 @@
 /**
  * One entry per published release of the library.
  */
-export type ReleaseId = "stable" | "previous" | "older" | "legacy";
+export type ReleaseId = "stable" | "previous" | "older" | "legacy" | "beta";
 export interface NavItem { id: string; label: string; }
 export interface MethodInfo { name: string; sig: string; desc: string; isNew?: boolean; }
 export interface CommandInfo { cmd: string; note: string; }
 export interface ExampleInfo { dir: string; cmd: string; note: string; }
-export interface PackageCard { pkg: string; note: string; peers: string; }
+export interface PackageCard {
+  pkg: string; note: string; peers: string;
+  /** Dist-tag appended to this card's install command; defaults to the release's
+   *  installTag. Set to "" for packages a prerelease does not republish. */
+  tag?: string;
+}
 export interface WhatsNewItem { kind: string; title: string; desc: string; href: string; more: string; commits: string[]; }
 export interface Release {
   id: ReleaseId; version: string; badge: string; legacy: boolean; prerelease: boolean; installTag: string;
@@ -77,6 +82,17 @@ const NAV_050: NavItem[] = [
   { id: "panel", label: "React Panel" },
   { id: "crosstab", label: "Cross-Tab" },
   ...NAV_040.slice(8), // benchmarks … repo
+];
+
+/** The 0.6.0 prerelease nav: the whole 0.5.0 line plus the two sections Stage 1 ships —
+ *  the framework-free binding runtime and the React binding built on it — inserted
+ *  between the devtools chapter and the adapters so the Bindings group stays contiguous.
+ */
+const NAV_BETA: NavItem[] = [
+  ...NAV_050.slice(0, 13), // overview … cross-tab
+  { id: "integration", label: "Integration Core" },
+  { id: "react", label: "React Binding" },
+  ...NAV_050.slice(13), // axios … repo
 ];
 
 const CORE_METHODS: MethodInfo[] = [
@@ -218,6 +234,33 @@ benchmarks/
 docs/                  benchmarks/RESULTS.md · plan/0.5.0-roadmap.md · plan/0.6.0-roadmap.md · security/
 .github/               rust.yml · js.yml (offline + live + bench:ci) · security.yml`;
 
+/** The 0.6.0 layout adds the binding runtime and the React binding to the 0.5 tree —
+ *  Stage 1 of the 0.6 roadmap; every other package is unchanged from 0.5.0.
+ */
+const LAYOUT_060 = `crates/
+  blaze-cache-core/    Rust engine: slab, SIEVE queue, tags, TTL, stats, bytes arena, opt-in indexes
+  blaze-cache-wasm/    wasm-bindgen bindings (raw keys, tagged writes, query bindings)
+packages/
+  core/                @blaze-cache/core  (loader, persistence, schema v2 scan, query, shared subpath)
+  axios/               @blaze-cache/axios (HTTP adapter)
+  fetch/               @blaze-cache/fetch (drop-in fetch() replacement)
+  ky/                  @blaze-cache/ky (ky.extend hook, ky v1 + v2)
+  ofetch/              @blaze-cache/ofetch (ofetch / $fetch adapter)
+  react-query/         @blaze-cache/react-query (v5 mirror + hook)
+  swr/                 @blaze-cache/swr (SWR persist + hook)
+  devtools/            @blaze-cache/devtools (registry, snapshots, actions, event feed)
+  devtools-react/      @blaze-cache/devtools-react (React panel + headless useDevtools hook)
+  integration-core/    @blaze-cache/integration-core (keys, tags, multiplexer, snapshot bridge, conformance)
+  react/               @blaze-cache/react (BlazeProvider, value/query/async hooks, imperative verbs)
+  integration-tests/   several packages sharing one cache
+examples/              one Vite playground per package (core, adapters, React), each with an opt-in devtools panel
+benchmarks/
+  cache/               pnpm bench — Node matrix, 10 scenarios × 5 payload sizes
+  browser/             pnpm bench:browser — headless Chrome, plus --idb real-IndexedDB runs
+  results/             published JSON + checked-in CI baseline
+docs/                  benchmarks/RESULTS.md · plan/0.5.0-roadmap.md · plan/0.6.0-roadmap.md · security/
+.github/               rust.yml · js.yml (offline + live + bench:ci) · security.yml`;
+
 /** Repo commands, with what each one runs — the current workspace's scripts. */
 const COMMANDS_CURRENT: CommandInfo[] = [
   { cmd: "pnpm install", note: "workspace dependencies" },
@@ -263,6 +306,12 @@ const EXAMPLES_CURRENT: ExampleInfo[] = [
 /** The 0.2 line shipped a single example app. */
 const EXAMPLES_LEGACY: ExampleInfo[] = [
   { dir: "examples/browser", cmd: "pnpm dev", note: "The one browser example the 0.2 line shipped with" },
+];
+
+/** 0.6 adds the React playground — the first binding's own Vite app. */
+const EXAMPLES_060: ExampleInfo[] = [
+  ...EXAMPLES_CURRENT,
+  { dir: "examples/react", cmd: "pnpm dev:react", note: "React playground for @blaze-cache/react — BlazeProvider, the value/query/async hooks, Suspense and the imperative verbs" },
 ];
 
 // The previous stable line, archived at /0.4.0 after 0.5.0 became current. Kept as it
@@ -385,6 +434,67 @@ const CURRENT_RELEASE: Release = {
   commands: COMMANDS_040, examples: EXAMPLES_CURRENT, layout: LAYOUT_050,
 };
 
+// The 0.6.0 prerelease line: 0.5.0 plus Stage 1 of the 0.6 roadmap — the framework-free
+// binding runtime (@blaze-cache/integration-core: collision-free keys, the tag hierarchy,
+// the shared subscription multiplexer, the server-safe snapshot bridge and the ten-case
+// conformance harness) and the first binding built on it (@blaze-cache/react: BlazeProvider,
+// the value/query/async hooks and the imperative verbs).
+// Served on /beta (alias /rc) under npm's `beta` dist-tag. Unlike the 0.5 line — where every
+// beta republished the whole workspace — only the two new packages move in 0.6.0-beta.1: the
+// nine existing packages and the Cargo workspace stay frozen at 0.5.0, so their cards install
+// untagged (npm's `latest`) and only the new pair carries @beta below. It renders the whole
+// 0.5.0 page — nothing the stable route documents was removed — plus the two sections 0.6 adds.
+const BETA_RELEASE: Release = {
+  id: "beta", version: "0.6.0-beta.1", badge: "v0.6.0-beta.1", legacy: false, prerelease: true, isNew: false, installTag: "@beta",
+  metaDescription: "Blaze Cache 0.6.0-beta.1 prerelease documentation: @blaze-cache/integration-core, the framework-free binding runtime (collision-free keys, a tag hierarchy, one shared subscription multiplexer, the server-safe snapshot bridge and a ten-case conformance harness), and @blaze-cache/react — BlazeProvider, useBlazeValue/useBlazePeek, the cursor-paged useBlazeQueryState, the tiered useBlazeAsyncValue and the imperative verbs — on top of the 0.5.0 line with devtools, the typed query API and tiered offline storage — powered by Rust and WebAssembly.",
+  tests: { total: 1011, detail: "754 package/integration · 41 live network (opt-in) · 28 benchmark-suite checks · 67 Rust engine · 7 allocation · 4 doctests · 29 wasm · 69 browser · 12 privacy gate" },
+  packages: [
+    // The nine existing packages are frozen at 0.5.0 for this release: their @beta
+    // dist-tags still point at the 0.5 betas, so they install untagged (tag: "").
+    { pkg: "@blaze-cache/core", note: "Cache engine (Wasm + TS bindings)", peers: "None", tag: "" },
+    { pkg: "@blaze-cache/devtools", note: "Read-only observability: registry, snapshots, actions, event feed", peers: "None", tag: "" },
+    { pkg: "@blaze-cache/devtools-react", note: "React panel + headless useDevtools() hook", peers: "react >= 18, react-dom >= 18", tag: "" },
+    { pkg: "@blaze-cache/axios", note: "Axios HTTP adapter", peers: "axios >= 1.7.0", tag: "" },
+    { pkg: "@blaze-cache/fetch", note: "Drop-in fetch() with HTTP caching", peers: "None", tag: "" },
+    { pkg: "@blaze-cache/ky", note: "ky HTTP adapter (ky v1 & v2)", peers: "ky >= 1.14 || 2", tag: "" },
+    { pkg: "@blaze-cache/ofetch", note: "ofetch / $fetch HTTP adapter (Nuxt & Nitro)", peers: "ofetch >= 1.0", tag: "" },
+    { pkg: "@blaze-cache/react-query", note: "TanStack Query v5 integration", peers: "@tanstack/react-query >= 5.0.0", tag: "" },
+    { pkg: "@blaze-cache/swr", note: "SWR persist + hook", peers: "swr >= 2", tag: "" },
+    // The two packages this prerelease publishes — no `tag` field, so they inherit @beta.
+    { pkg: "@blaze-cache/integration-core", note: "Binding runtime: keys, tags, multiplexer, snapshot bridge, conformance suite", peers: "@blaze-cache/core" },
+    { pkg: "@blaze-cache/react", note: "React provider, value/query/async hooks and imperative verbs", peers: "react >= 18.2, @blaze-cache/integration-core" },
+  ],
+  quickStart: [
+    "# core is the only package you must install (0.5.0 — unchanged in this prerelease)", "npm install @blaze-cache/core", "",
+    "# optional: read-only observability for the cache",
+    "npm install @blaze-cache/devtools",
+    "# optional: the in-app React panel + headless hook (needs react, react-dom)",
+    "npm install @blaze-cache/devtools-react", "",
+    "# the 0.6.0 beta line — the binding runtime and the React binding",
+    "npm install @blaze-cache/integration-core@beta",
+    "npm install @blaze-cache/react@beta", "",
+    "# then only the integrations you use (0.5.0 — unchanged in this prerelease)",
+    "npm install @blaze-cache/axios",
+    "npm install @blaze-cache/fetch",
+    "npm install @blaze-cache/ky",
+    "npm install @blaze-cache/ofetch",
+    "npm install @blaze-cache/react-query",
+    "npm install @blaze-cache/swr", "",
+    "# peers — only for the adapters above", "npm install axios", "npm install ky", "npm install ofetch", "npm install @tanstack/react-query", "",
+    "# optional: SWR config", "npm install swr",
+  ],
+  whatsNew: [
+    { kind: "new", title: "New package: `@blaze-cache/integration-core`", desc: "The framework-free runtime every binding shares — install it as your binding's peer, or directly when you want the snapshot bridge and the conformance suite. `resolveKey()` escapes its parts, so `['a:b', 'c']` can never collide with `['a', 'b', 'c']`; `makeTag()` builds a path (`react:next:route`) that `purgeKind()` sweeps without ever escaping its own branch. `subscribeValue` / `subscribeTag` / `subscribeQuery` / `subscribeAsyncValue` are views over **one** refcounted wildcard listener held in a `WeakMap` keyed by the cache: three providers, five hooks and a devtools panel pay for one listener, a synchronous burst throttles into a single microtask, a listener that observed no change receives the previous object (so `useSyncExternalStore` bails out), a throwing listener is reported through `onError` without breaking its peers, and the last unsubscribe removes the cache's wildcard listener entirely. Importing the package registers `Symbol.for('blaze-cache.integration-core')` with its version, so a second, differing copy throws at import instead of silently diverging registries.", href: "#integration", more: "Integration Core", commits: ["9aac371", "97faf6a", "4680fd0", "8cb123b"] },
+    { kind: "new", title: "Snapshot bridge: server data without a flicker", desc: "`@blaze-cache/integration-core/snapshot` carries data from a server render to the client with no cache on the server: `makeSnapshotFromRecords()` turns plain rows into a versioned snapshot (no wasm, no IndexedDB, no DOM), `stringifySnapshot()` escapes `</`, `<!--`, U+2028 and U+2029 after `JSON.stringify` so it embeds as `application/json` — never inline JS — and the client's `restoreSnapshot()` stages the records in an overlay held *beside* the cache: insert-if-absent, never a persistence write, never a multi-tab publish, so newer IndexedDB data wins with no clock comparison. `readThrough()` answers cache-first, restored second; `readRestored()` exposes the overlay. Redaction is deny-unless-allow-listed on top of `REDACT_KEY_PATTERNS`, and an unknown snapshot schema degrades to 'no snapshot' on both sides instead of throwing.", href: "#integration", more: "Integration Core", commits: ["95c1c6a"] },
+    { kind: "new", title: "New package: `@blaze-cache/react`", desc: "The cache as your data layer — not a wrapper around TanStack Query or SWR, which keep their own bindings. `<BlazeProvider cache={cache}>` supplies the cache through context (or a `createCache` factory with a `fallback`), with one `onError` sink for every failure beneath it and no wasm at module scope. `useBlazeValue<V>(key)` reads the live reference so `Object.is` bails out of re-renders, subscribes through `peek` so StrictMode's double render cannot move the hit rate, and passes an explicit `getServerSnapshot` that reads the *restored* overlay — the server's render and the client's hydration pass agree, with no mismatch and no post-hydration flicker; `useBlazePeek` is the same read without subscribing. `useBlazeQueryState` re-runs a cursor-paged query on every mutation through the shared multiplexer (`loadMore()` shows the next page, `refresh()` restarts at page one) and throws a setup error naming `indexes: true` instead of silently full-scanning; in tiered mode it calls `queryAsync()` instead. `useBlazeAsyncValue` returns `BlazeAsyncState<V>` — the type is re-exported, so a consumer never imports the peer just to name it — with an opt-in Suspense path that uses no `use()`, so React 18 and 19 behave identically. `useBlazeSet` / `useBlazeInvalidate` / `useBlazeFlush` are the imperative verbs, failures reported to `onError` rather than thrown inside a handler.", href: "#react", more: "React Binding", commits: ["d1a7e38", "37b3aff", "89f7ad4", "f64d767", "39e1c76"] },
+    { kind: "testing", title: "One conformance suite keeps every binding honest", desc: "`runConformanceSuite()` from `@blaze-cache/integration-core/testing` takes a ~50-line adapter per binding and runs the same ten cases — identity, zero-listeners, throttling, purge-scope, error-isolation, snapshot-skew, async-state, evict-vs-invalidate, devtools-coexistence and multiplexer-refcount — each cleaning up after itself, so a run leaves the cache and the multiplexer exactly as it found them. The React adapter passes **10/10** with zero skips; StrictMode's double mount and concurrent-transition/Suspense retries leave **zero listeners**; and `expect-type` cases pin the hook generics under `moduleResolution: bundler` *and* `node16`, with both tarballs smoke-tested against the registry's `@blaze-cache/core@0.5.0`. A regression in teardown now fails one suite instead of five.", href: "#integration", more: "Integration Core", commits: ["9a2c150", "9d6d978"] },
+    { kind: "testing", title: "1011 automated checks, all green", desc: "754 offline package and integration tests — among them the new binding runtime's 100 and the React binding's 41 — plus 41 opt-in live network tests, 28 benchmark-suite checks, 67 Rust engine tests, 7 allocation tests, 4 doctests, 29 wasm-binding tests, the 69-test Playwright browser suite across Chromium, Firefox and WebKit and the 12-test privacy gate. The React binding runs on React 19.3.1 in the workspace and on React 18.3.1 in the `react 18 matrix` CI job; `cargo fmt`/`clippy`/`test`, wasm-pack tests, the same-runner `bench:ci` gate and both audits are green on the tagged tree. The live suites hit real public APIs and stay opt-in.", href: "#repo", more: "Repo & Development", commits: ["9a2c150", "9d6d978", "375e20f"] },
+  ],
+  nav: NAV_BETA,
+  coreMethods: [...CORE_METHODS, ...INTROSPECTION.map((m) => ({ ...m, isNew: false })), ...SUBSCRIPTIONS.map((m) => ({ ...m, isNew: false })), ...STORAGE_METHODS.map((m) => ({ ...m, isNew: false })), ...QUERY_METHODS, ...TIERED_METHODS],
+  commands: COMMANDS_040, examples: EXAMPLES_060, layout: LAYOUT_060,
+};
+
 // The 0.3.0 line, archived at /0.3.0 after 0.4.0 became current. Kept as it
 // shipped: untagged installs, the 0.3 What's New set and no 0.4-only sections.
 const OLDER_RELEASE: Release = {
@@ -432,6 +542,7 @@ const OLDER_RELEASE: Release = {
 
 
 export const RELEASES: Record<ReleaseId, Release> = {
+  beta: BETA_RELEASE,
   stable: CURRENT_RELEASE,
   previous: PREVIOUS_RELEASE,
   older: OLDER_RELEASE,

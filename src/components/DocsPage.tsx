@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/
 import { Badge } from "./ui/badge"
 import { Separator } from "./ui/separator"
 import { Button } from "./ui/button"
-import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug } from "lucide-react"
+import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes } from "lucide-react"
 import ArchitectureDiagram from "./ArchitectureDiagram"
 import CopyButton from "./CopyButton"
 import ThemeToggle from "./ThemeToggle"
@@ -40,9 +40,10 @@ const COMMIT_BASE = "https://github.com/blaze-cache/blaze-cache/commit/"
 /**
  * Advanced techniques: complete approaches rather than one API call, using the core alone
  * or with its adapters. `min` gates each entry to the release line that ships it: "040"
- * for the 0.4 line (stable and the 0.4.0 archive), "050" for 0.5.0 additions.
+ * for the 0.4 line (stable and the 0.4.0 archive), "050" for 0.5.0 additions, "060" for
+ * the 0.6 prerelease line only.
  */
-type Technique = { title: string; when: string; code: string; min: "040" | "050" }
+type Technique = { title: string; when: string; code: string; min: "040" | "050" | "060" }
 type TechniqueGroup = { title: string; blurb: string; items: Technique[] }
 
 const ADVANCED_TECHNIQUES: TechniqueGroup[] = [
@@ -166,6 +167,35 @@ cache.on('expire', (event) => removeFromUi(event.key));
 
 cache.once('clear', () => resetUi()); // fires once, then unsubscribes
 cache.off('evict');                  // bulk removal`,
+      },
+    ],
+  },
+  {
+    title: "Server rendering",
+    blurb: "Ship HTML from the server, hydrate without a mismatch.",
+    items: [
+      {
+        title: "Server-render, hydrate without a flicker",
+        when: "SSR ships HTML from the server; the client's first render must agree with it.",
+        min: "060",
+        code: `// server — no wasm, no cache, no IndexedDB: plain records in, a snapshot out.
+import { makeSnapshotFromRecords, stringifySnapshot } from '@blaze-cache/integration-core/snapshot';
+
+const snapshot = makeSnapshotFromRecords(
+  rows.map((row) => ({ key: resolveKey(['route', row.slug]), value: row, tags: ['route'] })),
+  { limit: 500 },
+);
+// embed as JSON — </, <!-- and U+2028/9 are escaped, never inline JS:
+// <script type="application/json" id="blaze-cache">\${stringifySnapshot(snapshot)}</script>
+
+// client — staged before first paint; insert-if-absent, so newer IndexedDB wins.
+import { restoreSnapshot, readThrough } from '@blaze-cache/integration-core/snapshot';
+restoreSnapshot(cache, JSON.parse(payload)); // an overlay beside the cache, not a write
+readThrough(cache, key);                     // cache first, restored snapshot second
+
+// React — getServerSnapshot reads the restored overlay, never the live cache,
+// so the server's render and the client's hydration return the same value.
+const todo = useBlazeValue('todo:42');`,
       },
     ],
   },
@@ -346,11 +376,13 @@ function VersionLink({ to, active, children, isNew }: { to: string; active: bool
 
 /** Sidebar group heading for a nav id — '' when the item belongs to no group.
  *  Groups must form contiguous runs of the release's nav order, otherwise a heading
- *  repeats: Core covers everything core through multi-tab, then 0.5.0's
- *  devtools chapter gets its own heading before the benchmarks/adapters material. */
+ *  repeats: Core covers everything core through multi-tab, then the 0.5 devtools
+ *  chapter, then the 0.6 binding runtime and React binding, then the adapters
+ *  material, with benchmarks/adapters closing the run. */
 function navGroup(id: string): string {
   if (["core", "query", "shared", "persistence", "wasm", "storage", "multitab"].includes(id)) return "Core"
   if (["devtools", "panel", "crosstab"].includes(id)) return "Devtools"
+  if (["integration", "react"].includes(id)) return "Bindings"
   if (["rq", "swr", "axios", "fetch", "ky", "ofetch"].includes(id)) return "Adapters"
   if (id === "usage" || id === "advanced") return "Usage"
   if (["benchmarks", "examples", "repo"].includes(id)) return "Repo"
@@ -359,15 +391,18 @@ function navGroup(id: string): string {
 
 export default function DocsPage({ release: releaseId }: { release: ReleaseId }) {
   const release = RELEASES[releaseId]
-  // Every non-legacy line — stable, the archived 0.4.0 and 0.3.0 — renders the modern adapter/API content.
+  // Every non-legacy line — stable, the 0.6 prerelease and the archived 0.4.0 and 0.3.0 —
+  // renders the modern adapter/API content.
   const isCurrent = !release.legacy
-  // 0.5.0 is 0.4.0 plus the devtools/query/tiered work, so the stable line carries
-  // everything the 0.4 line carries: persistence, wasm loading, storage modes, multi-tab
-  // sync, benchmarks and the ofetch adapter — and so does the archived 0.4.0 line.
-  const has050 = release.id === "stable"
+  // 0.5.0 is 0.4.0 plus the devtools/query/tiered work, so every line from the 0.5 stable
+  // up carries everything the 0.4 line carries: persistence, wasm loading, storage modes,
+  // multi-tab sync, benchmarks and the ofetch adapter — and so does the archived 0.4.0 line.
+  const has060 = release.id === "beta"
+  const has050 = has060 || release.id === "stable"
   const has040 = has050 || release.id === "previous"
-  // Only the archived lines render an archive banner.
-  const isArchived = releaseId !== "stable"
+  // The 0.6 prerelease gets its own banner; only the archived lines render an archive one.
+  const isBeta = release.prerelease
+  const isArchived = releaseId !== "stable" && releaseId !== "beta"
   // The sections rendered here (persistence, wasm, storage, multi-tab, benchmarks,
   // ofetch, subscriptions) were introduced by the 0.4 line — name the line that
   // actually added them, even when the page documents a later one.
@@ -608,6 +643,48 @@ isBlazeRecord({ kind: 'x', v: 1 }); // false
 const kind = makeBlazeKind('next', 'route'); // 'next:route'
 bindingFromKind(kind);  // 'next'
 featureFromKind(kind);  // 'route'`
+  const integrationExample = `import { resolveKey, makeTag, purgeKind, subscribeValue, subscribeAsyncValue } from '@blaze-cache/integration-core';
+
+// 1. Keys that cannot collide: parts are escaped, so ['a:b', 'c'] ≠ ['a', 'b', 'c'].
+const key = resolveKey(['react', 'user', 42]); // 'react:user:42'
+
+// 2. Tags form a path, so a purge can never escape its own branch.
+const routeTag = makeTag('react', 'next', 'route'); // 'react:next:route'
+purgeKind(cache, 'react:next');        // removes react:next and react:next:route
+purgeKind(cache, 'react:next:route');  // removes react:next:route — never its parent
+
+// 3. One subscription per key, delivered through a single shared listener per cache:
+//    throttled into one microtask, called only when something observable changed.
+const stop = subscribeValue(cache, key, (value) => render(value));
+stop(); // the last unsubscribe removes the cache's wildcard listener entirely
+
+// 4. Async state — one shape every binding maps onto its own primitive.
+const stopAsync = subscribeAsyncValue(cache, key, setState, {
+  load: (k) => cache.getAsync(k), // tiered mode: disk is the source of truth
+});`
+  const reactExample = `import { BlazeProvider, useBlazeValue, useBlazeQueryState, useBlazeSet } from '@blaze-cache/react';
+
+// One provider per app — a ready cache, or a createCache factory with a fallback.
+// onError is the single sink for every failure beneath it; wasm is never touched at import.
+<BlazeProvider cache={cache} onError={(error, source) => report(error, source)}>
+  <App />
+</BlazeProvider>;
+
+// A live value: the cache's own reference, so Object.is bails out of re-renders, and
+// the subscription reads with peek — StrictMode's double render cannot move the hit rate.
+const user = useBlazeValue('user:' + id);
+
+// A page that stays live: re-runs through the shared multiplexer on every mutation.
+// Requires createCache({ indexes: true }) — with indexes off it throws, naming the option.
+const todos = useBlazeQueryState({ prefix: 'todos:', limit: 20, includeValues: true });
+todos.items;      // rows for the current page
+todos.loadMore(); // the next page — it shows it, it does not accumulate
+todos.refresh();  // restart from page one
+
+// Imperative verbs — stable callbacks, failures reported to onError, never thrown
+// inside a handler. useBlazeSet takes its ttlMs/tags options once, at the hook.
+const toggle = useBlazeSet('todo:' + id, { ttlMs: 60_000, tags: ['todo'] });
+toggle(next);`
   const benchmarkExample = `pnpm bench            # Node: 10 scenarios × 5 payload sizes × 2 kinds
 pnpm bench:browser    # the identical suite in headless Chrome
 pnpm bench:ci         # --quick run + 20% regression gate
@@ -628,7 +705,15 @@ pnpm bench:ci         # --quick run + 20% regression gate
         ? `Blaze Cache ${r.version} (archive) — Docs`
         : "Blaze Cache 0.5.0 — Full-Featured Client-Side Cache"
     const routePath =
-      releaseId === "stable" ? "/" : releaseId === "previous" ? "/0.4.0" : releaseId === "older" ? "/0.3.0" : "/0.2.5"
+      releaseId === "beta"
+        ? "/beta"
+        : releaseId === "stable"
+          ? "/"
+          : releaseId === "previous"
+            ? "/0.4.0"
+            : releaseId === "older"
+              ? "/0.3.0"
+              : "/0.2.5"
     const canonical = `https://blaze-cache.github.io${import.meta.env.BASE_URL.replace(/\/+$/, "")}${routePath}`
     const setMeta = (selector: string, attr: "content" | "href", value: string) => {
       document.querySelector(selector)?.setAttribute(attr, value)
@@ -736,10 +821,11 @@ pnpm bench:ci         # --quick run + 20% regression gate
             <Badge>{release.badge}</Badge>
             {release.isNew && <Badge variant="outline" className="border-primary text-flame">new</Badge>}
           </div>
-          {/* Version switcher — the stable route tracks npm's `latest`, the two archived
-              stable lines sit behind it, and 0.2.5 is the legacy line. Labels come from
+          {/* Version switcher — the prerelease route tracks npm's `beta` tag, the stable
+              route `latest`, and the three older lines are archives. Labels come from
               the release record, so a version bump happens in exactly one place. */}
           <nav aria-label="Documentation version" className="hidden items-center gap-1 rounded-lg border border-border bg-card p-0.5 px-3 lg:flex">
+            <VersionLink to="/beta" active={releaseId === "beta"}>{RELEASES.beta.badge}</VersionLink>
             <VersionLink to="/" active={releaseId === "stable"} isNew>{RELEASES.stable.badge}</VersionLink>
             <VersionLink to="/0.4.0" active={releaseId === "previous"}>{RELEASES.previous.badge}</VersionLink>
             <VersionLink to="/0.3.0" active={releaseId === "older"}>{RELEASES.older.badge}</VersionLink>
@@ -775,6 +861,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
             <div className="mt-6 border-t border-border pt-5">
               <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Docs version</p>
               <div className="flex flex-wrap gap-2 px-1">
+                <VersionLink to="/beta" active={releaseId === "beta"}>{RELEASES.beta.badge}</VersionLink>
                 <VersionLink to="/" active={releaseId === "stable"} isNew>{RELEASES.stable.badge}</VersionLink>
                 <VersionLink to="/0.4.0" active={releaseId === "previous"}>{RELEASES.previous.badge}</VersionLink>
                 <VersionLink to="/0.3.0" active={releaseId === "older"}>{RELEASES.older.badge}</VersionLink>
@@ -825,7 +912,13 @@ pnpm bench:ci         # --quick run + 20% regression gate
 
           <main className="min-w-0">
             {/* Which release these docs describe */}
-            {isArchived ? (
+            {isBeta ? (
+              <div className="mb-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-600/50 bg-card px-5 py-4 text-sm text-muted-foreground">
+                <Badge variant="outline" className="border-amber-600/60 text-amber-700 dark:text-amber-300">{release.installTag.replace(/^@/, "") || "prerelease"}</Badge>
+                <span>These docs describe <strong>{release.badge}</strong>, a prerelease — the new packages install with <code className="font-mono text-foreground">{release.installTag}</code>; everything else is unchanged at <strong>{RELEASES.stable.badge}</strong>.</span>
+                <Link to="/" className="font-medium text-flame underline underline-offset-4 hover:text-foreground">Stable docs are {RELEASES.stable.badge} →</Link>
+              </div>
+            ) : isArchived ? (
               <div className="mb-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
                 <Badge variant="outline">archive</Badge>
                 <span>These docs describe <strong>{release.badge}</strong>, an earlier release.</span>
@@ -950,7 +1043,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
                     <CardHeader>
                       <CardTitle className="font-mono text-base wrap-break-word">{i.pkg}</CardTitle>
                       <CardDescription className="text-xs">{i.note}</CardDescription>
-                      <div className="mt-2 break-all rounded-md bg-code p-3 font-mono text-xs text-foreground border border-border">npm install {i.pkg}{release.installTag}</div>
+                      <div className="mt-2 break-all rounded-md bg-code p-3 font-mono text-xs text-foreground border border-border">npm install {i.pkg}{i.tag ?? release.installTag}</div>
                     </CardHeader>
                     <CardContent>
                       <p className="text-xs text-muted-foreground">Peer dependencies: <span className="font-medium text-foreground">{i.peers}</span></p>
@@ -1846,6 +1939,124 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
               </>
             )}
 
+            {/* The binding runtime and the first binding — the 0.6 line's own sections.
+                They run between the devtools chapter and the adapters, so the sidebar's
+                Bindings group stays contiguous. */}
+            {has060 && (
+              <>
+                <section id="integration" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Boxes size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Integration Core</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/integration-core</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The framework-free runtime every binding is built on. You do not install it to add
+                    caching to an app — a binding lists it as a peer, or you want the snapshot bridge
+                    and the conformance suite yourself. Collision-free keys, a tag hierarchy, one
+                    shared subscription per cache, and nothing at module scope that needs wasm,
+                    IndexedDB or the DOM, so importing any entry point is safe during SSR.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">resolveKey · makeTag / purgeKind · subscribeValue · restoreSnapshot</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{integrationExample}</code></pre><CopyButton text={integrationExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "resolveKey(parts)", sig: "(KeyPart[]) => string", desc: "Escaped key parts, so ['a:b', 'c'] can never collide with ['a', 'b', 'c'] — the key a binding writes is the key the cache stores." },
+                      { name: "makeTag · childTag · purgeKind", sig: "(...parts) => string", desc: "Tags form a path (react:next:route): purgeKind sweeps a branch and its children, isUnderTag / tagsUnder answer containment, and a purge of a child never touches its parent." },
+                      { name: "subscribeValue · subscribeTag · subscribeQuery", sig: "(cache, …, listener) => stop", desc: "Views over one refcounted wildcard listener held in a WeakMap keyed by the cache: three providers, five hooks and a devtools panel pay for one listener, the last stop() removes it, a synchronous burst throttles into a single microtask, and a listener that observed no change receives the previous object — which is what lets useSyncExternalStore bail out." },
+                      { name: "subscribeAsyncValue · BlazeAsyncState", sig: "(cache, key, setState, { load })", desc: "The shared pending / ready / error shape every binding maps onto its own primitive, with one eviction rule: an evict keeps the value and marks it stale, invalidate / delete / expire drop to pending, and a remote change keeps the value, stale." },
+                      { name: "restoreSnapshot · readRestored · readThrough", sig: "@blaze-cache/integration-core/snapshot", desc: "The server's records staged in an overlay held beside the cache: insert-if-absent, never a persistence write and never a multi-tab publish, so newer IndexedDB data wins with no clock comparison. readThrough answers cache-first, restored second." },
+                      { name: "stringifySnapshot · parseSnapshot", sig: "safe JSON", desc: "Escapes </, <!--, U+2028 and U+2029 after JSON.stringify so the payload embeds as application/json — never inline JS. An unknown schema version degrades to 'no snapshot' on both sides instead of throwing." },
+                      { name: "assertSingleInstance", sig: "Symbol.for registration", desc: "The package registers Symbol.for('blaze-cache.integration-core') with its version at module init; a second, differing copy throws immediately instead of silently diverging listener registries." },
+                      { name: "runConformanceSuite · formatConformanceReport", sig: "@blaze-cache/integration-core/testing", desc: "Ten named cases over a ~50-line adapter — identity, zero-listeners, throttling, purge-scope, error-isolation, snapshot-skew, async-state, evict-vs-invalidate, devtools-coexistence and multiplexer-refcount — each cleaning up after itself." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Three entry points, and the split is deliberate: the root barrel imports nothing at
+                    runtime, <code>/snapshot</code> reaches only <code>@blaze-cache/core/shared</code>{" "}
+                    so a server bundle stays wasm-free, and <code>/testing</code> holds the conformance
+                    suite — the root re-exports neither, because a server render must never be one
+                    import away from core's wasm-backed root. The dual-instance throw above ships now;
+                    bundle-size budgets and the duplicate-instance CI check land before beta.2.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+
+                <section id="react" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Atom size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">React Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/react</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The cache as your data layer — not a wrapper around TanStack Query or SWR, which
+                    keep their own bindings (<code>react-query</code> and <code>swr</code> mirror{" "}
+                    <em>those libraries'</em> caches through Blaze). Here <code>cache.set</code> is the
+                    write, <code>useBlazeValue</code> is the read, and a mutation is what you make of
+                    it. React 18 and 19 are both supported, and importing the package touches no wasm,
+                    IndexedDB or DOM.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">BlazeProvider → useBlazeValue · useBlazeQueryState · useBlazeSet</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{reactExample}</code></pre><CopyButton text={reactExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "BlazeProvider", sig: "cache | { createCache, fallback } · onError?", desc: "Supplies the cache through context — a ready-made one, or a factory with a fallback rendered while it resolves. onError is the single sink for a throwing listener, a failed createCache or a rejected imperative verb; without one, failures go to console.error and never through React's render path." },
+                      { name: "useBlazeCache()", sig: "() => { cache, onError }", desc: "The provider's cache and error dispatcher from context, for code that needs the cache itself rather than a hook over it." },
+                      { name: "useBlazeValue<V>(key, options?)", sig: "V | undefined", desc: "The live value at key — the cache's own reference, so Object.is bails out of re-renders and a memoized child sees a stable prop. It subscribes with peek, so StrictMode's double render cannot move the hit rate or influence eviction, and passes an explicit getServerSnapshot that reads the restored overlay — never the live cache. On a tiered cache it reads memory only." },
+                      { name: "useBlazePeek<V>(key)", sig: "V | undefined", desc: "The same read without subscribing — for a first render, a branch or an event handler. Reads through the restored snapshot overlay too." },
+                      { name: "useBlazeQueryState<V>(filter, options?)", sig: "{ items, nextCursor, loadMore, refresh }", desc: "A query page that re-runs whenever a mutation could change it — through the shared multiplexer, not a provider-local listener. It requires createCache({ indexes: true }): with indexes off it throws the setup error naming the option instead of silently full-scanning, and in tiered mode it calls queryAsync() instead, with the first page arriving as pending." },
+                      { name: "useBlazeAsyncValue<V>(key, options?)", sig: "BlazeAsyncState<V>", desc: "The tiered value as { status: 'pending' | 'ready' | 'error', value?, error?, stale? } — the type is re-exported from this package, so a consumer never imports the peer just to name it. Suspense is opt-in and uses no use(), so React 18 and 19 behave identically; one invalidation is one load, even across a re-suspend." },
+                      { name: "useBlazeSet<V>(key, options?)", sig: "(value: V) => void", desc: "A stable setter for one key — ttlMs, tags and sizeHint are taken once, at the hook, so the callback identity never changes between renders." },
+                      { name: "useBlazeInvalidate()", sig: "{ key, tags, kind, all }", desc: "The cache's invalidation surface as stable callbacks: by key, by tags, by a binding:feature kind, or everything. A failure is reported to onError and resolves to an empty result rather than throwing inside a handler." },
+                      { name: "useBlazeFlush()", sig: "() => Promise<void>", desc: "cache.flush() returned as-is, so a storage failure rejects to you and a plain try/catch works." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Subscriptions are torn down in effect cleanup — including StrictMode's double
+                    mount and concurrent-transition/Suspense retries, which must not leave the
+                    previous attempt's listener behind — and every case in the shared conformance
+                    suite passes 10/10 with zero listeners after unmount. The hook generics are
+                    pinned by type tests under <code>moduleResolution: bundler</code> and{" "}
+                    <code>node16</code>, and both tarballs were smoke-tested against the registry's{" "}
+                    <code>@blaze-cache/core@0.5.0</code>.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+              </>
+            )}
+
             {/* Axios */}
             <section id="axios" className="mb-20 scroll-mt-28">
               <div className="flex items-center gap-3 mb-6">
@@ -2551,7 +2762,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                 </p>
                 <div className="space-y-12">
                   {ADVANCED_TECHNIQUES.map((group) => {
-                    const items = group.items.filter((item) => (item.min === "050" ? has050 : has040))
+                    const items = group.items.filter((item) => (item.min === "060" ? has060 : item.min === "050" ? has050 : has040))
                     if (items.length === 0) return null
                     return (
                       <div key={group.title}>

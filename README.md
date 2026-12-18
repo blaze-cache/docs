@@ -13,12 +13,12 @@ Built with:
 
 ## Features
 
-- Four routes: `/` the current stable release (0.5.0, marked **new**), `/0.4.0` and `/0.3.0` the archived stable lines and `/0.2.5` the archived 0.2 line — `/beta` (alias `/rc`) documented the 0.5 prerelease line and retired when 0.5.0 went stable; it returns with the next prerelease (0.6.0-beta). Package lists, install commands, nav and API tables all come from `src/lib/releases.ts`
+- Five routes: `/beta` (alias `/rc`) the current prerelease line (0.6.0-beta.1, behind an amber banner), `/` the current stable release (0.5.0, marked **new**), `/0.4.0` and `/0.3.0` the archived stable lines and `/0.2.5` the archived 0.2 line. Package lists, install commands, nav and API tables all come from `src/lib/releases.ts`
 - Responsive documentation layout with sticky sidebar timeline navigation
 - Interactive scroll-tracking indicator (dots highlight active section)
 - Mobile drawer navigation
 - Copy-to-clipboard buttons on all code snippets
-- Sections: Overview, What's New, Installation, Core API, Events (plus subscriptions), Typed Query API, Shared Contract, Persistence, Wasm Loading, Storage & Memory, Multi-Tab Sync, Devtools, React Panel, Cross-Tab, Benchmarks, Axios Adapter, Fetch Adapter, Ky Adapter, Ofetch Adapter, React Query, SWR, Usage, Advanced (grouped techniques for the core and its adapters), Architecture (animated SVG), Problems Solved, Philosophy, Repo & Development
+- Sections: Overview, What's New, Installation, Core API, Events (plus subscriptions), Typed Query API, Shared Contract, Persistence, Wasm Loading, Storage & Memory, Multi-Tab Sync, Devtools, React Panel, Cross-Tab, Integration Core, React Binding, Benchmarks, Axios Adapter, Fetch Adapter, Ky Adapter, Ofetch Adapter, React Query, SWR, Usage, Advanced (grouped techniques for the core and its adapters), Architecture (animated SVG), Problems Solved, Philosophy, Repo & Development
 
 ## Updating a release
 
@@ -48,7 +48,14 @@ component reference, the twelve-action grid and the paged `scan()` read story; a
 helpers.
 
 Cutting the next prerelease restores the `beta` id, the `/beta` (alias `/rc`) route and the
-amber prerelease banner the way `fdda453` did after 0.4.0 went stable.
+amber prerelease banner the way `fdda453` did after 0.4.0 went stable — which is how
+`RELEASES.beta` (0.6.0-beta.1) is set up now: `prerelease: true`, `installTag: "@beta"`, and
+`has060` gates the two sections Stage 1 ships (`Integration Core` `#integration` and
+`React Binding` `#react`) plus the 0.6 advanced technique, so the beta route renders the whole
+0.5.0 page and only adds what the prerelease adds. Unlike the 0.5 betas — which republished
+the whole workspace — `0.6.0-beta.1` moves only the two new packages: their cards inherit
+`installTag`, while the nine frozen cards carry `tag: ""` and install untagged, because their
+`@beta` dist-tags still point at the 0.5 betas.
 
 ## Development
 
