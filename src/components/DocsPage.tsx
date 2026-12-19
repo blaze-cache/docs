@@ -5,12 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/
 import { Badge } from "./ui/badge"
 import { Separator } from "./ui/separator"
 import { Button } from "./ui/button"
-import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes } from "lucide-react"
+import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes, Server } from "lucide-react"
 import ArchitectureDiagram from "./ArchitectureDiagram"
 import { CodeBlock } from "./CodeBlock"
 import CopyButton from "./CopyButton"
 import ThemeToggle from "./ThemeToggle"
-import { RELEASES, type ReleaseId } from "../lib/releases"
+import {
+  RELEASES,
+  type ReleaseId,
+} from "../lib/releases"
 
 /** Renders `backticked` spans in release copy as inline code. */
 function RichText({ text }: { text: string }) {
@@ -686,6 +689,37 @@ todos.refresh();  // restart from page one
 // inside a handler. useBlazeSet takes its ttlMs/tags options once, at the hook.
 const toggle = useBlazeSet('todo:' + id, { ttlMs: 60_000, tags: ['todo'] });
 toggle(next);`
+  const nextExample = `// app/todos/page.tsx — a server component: no cache here, only plain records.
+import { makeSnapshotFromRecords } from '@blaze-cache/integration-core/snapshot';
+import { BlazeCacheProvider } from '@blaze-cache/next';
+
+const snapshot = makeSnapshotFromRecords(await loadTodos());
+
+export default function Page() {
+  return (
+    <BlazeCacheProvider initialSnapshot={snapshot} createCache={{ capacity: 64 }}>
+      <Todos />
+    </BlazeCacheProvider>
+  );
+}
+
+// app/todos/todos.tsx — 'use client': the wasm-backed cache is created here, in an effect.
+import { useBlazeCache, useBlazeHydrated, useBlazeValue } from '@blaze-cache/next';
+import { withBlazeFetch } from '@blaze-cache/next/fetch';
+
+function Todos() {
+  // false on the server AND on the first client pass; true once the snapshot restore
+  // and the IndexedDB hydrate have been applied and reconciled.
+  const hydrated = useBlazeHydrated();
+  const todos = useBlazeValue('next:todos'); // reads the server's records before the swap
+
+  const { cache } = useBlazeCache();
+  const fetch = withBlazeFetch(cache, { route: 'todos' });
+  // every stored response: framework → next → next:route → next:route:todos → …
+  // cache.invalidateTags('next:route') is revalidateTag('todos'), client-side.
+  fetch('/api/todos');
+  return <List hydrated={hydrated} todos={todos} />;
+}`
   const benchmarkExample = `pnpm bench            # Node: 10 scenarios × 5 payload sizes × 2 kinds
 pnpm bench:browser    # the identical suite in headless Chrome
 pnpm bench:ci         # --quick run + 20% regression gate
@@ -1992,8 +2026,10 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     runtime, <code>/snapshot</code> reaches only <code>@blaze-cache/core/shared</code>{" "}
                     so a server bundle stays wasm-free, and <code>/testing</code> holds the conformance
                     suite — the root re-exports neither, because a server render must never be one
-                    import away from core's wasm-backed root. The dual-instance throw above ships now;
-                    bundle-size budgets and the duplicate-instance CI check land before beta.2.
+                    import away from core's wasm-backed root. The dual-instance throw above
+                    ships now, and both release gates run on every PR: bundle-size budgets per
+                    package, and the duplicate-instance check that fails if a binding graph
+                    resolves more than one copy.
                   </p>
                 </section>
 
@@ -2051,6 +2087,63 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     pinned by type tests under <code>moduleResolution: bundler</code> and{" "}
                     <code>node16</code>, and both tarballs were smoke-tested against the registry's{" "}
                     <code>@blaze-cache/core@0.5.0</code>.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+
+                <section id="next" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Server size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Next.js Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/next</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The App Router binding: a provider that takes the server&apos;s records and
+                    renders the first pass over them, a hook that says when hydration is really
+                    done, and a fetch that stamps Next&apos;s tag hierarchy. There is no cache on
+                    the server — a server component or route handler passes plain records through
+                    <code>makeSnapshotFromRecords()</code>, and the client provider restores them
+                    before first paint.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">BlazeCacheProvider initialSnapshot → useBlazeHydrated · withBlazeFetch</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <CodeBlock code={nextExample} lang="tsx" /><CopyButton text={nextExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "<BlazeCacheProvider initialSnapshot>", sig: "initialSnapshot? · createCache? · cache? · onError?", desc: "Supplies one cache to the subtree. During SSR and the first client pass the subtree reads a snapshot window: the server's records answer reads, writes are queued, and no wasm is touched. From the first effect on, a real cache is created (client only, through a dynamic import) or the one you passed is used, the snapshot is restored into its overlay and the queued writes are replayed in order." },
+                      { name: "useBlazeHydrated()", sig: "() => boolean", desc: "False on the server and on the first client pass, true only after both the snapshot restore and the IndexedDB hydrate have been applied and reconciled (newer disk data wins, and the queued pre-swap writes are replayed). Render the same markup either way and flip content on it — that is what keeps hydration warning-free. Throws outside a provider." },
+                      { name: "withBlazeFetch(cache, { route })", sig: "@blaze-cache/next/fetch", desc: "The fetch wrapper with the hierarchy stamped on every stored response: framework → next → next:route → next:route:<route>. A caller's own tags are appended to it, never substituted for it, so a per-request tag list cannot un-stamp next:route. invalidateTags('next:route') is then a client-side revalidateTag; the route may not contain ':', which would make the hierarchy ambiguous." },
+                      { name: "makeSnapshotFromRecords(records)", sig: "@blaze-cache/integration-core/snapshot", desc: "The server half: plain rows in, a versioned snapshot out. No wasm, no IndexedDB, no DOM — this subpath's only runtime core import is @blaze-cache/core/shared, which is what lets a server bundle stay wasm-free." },
+                      { name: "The React hooks, re-exported", sig: "useBlazeValue · useBlazeQueryState · useBlazeAsyncValue · useBlazeSet …", desc: "The root barrel re-exports the whole @blaze-cache/react surface — the same functions and context, not a second copy of them: useBlazeValue reads through the snapshot overlay during hydration, so the server's render and the client's first pass agree." },
+                      { name: "Snapshot window semantics", sig: "reads merged · writes queued · replay once", desc: "While the window is active, reads answer live-first, restored second; sets, deletes, invalidations and clears are queued and replayed onto the real cache after the restore. The window's flush() settles once the replay is done, and a replay is exactly-once even under StrictMode's double mount." },
+                      { name: "Server safety by construction", sig: "root: no core import · ./fetch: the wasm subpath", desc: "The root entry never reaches @blaze-cache/core at module scope (the only core import is effect-scoped and dynamic), so a server render cannot load wasm. The ./fetch subpath is the one wasm-reaching entry, which is why it is separate: import it from client code only." },
+                      { name: "One hierarchy for every write", sig: "framework → next → next:route", desc: "A tag path, so purgeKind sweeps downward and never sideways: invalidating next:route drops route data but leaves framework-level seeds alone, and next:route:todos is one route's slice of it." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Verified end to end, not just in unit tests: the Next example builds for
+                    production and the build fails if any eager server module reaches{" "}
+                    <code>@blaze-cache/core</code>&apos;s wasm-backed root or carries the wasm
+                    binary&apos;s marker; a Playwright suite then compares the raw server HTML
+                    with the first client pass (the gate starts closed and flips exactly once, the
+                    seeded list is identical, and React logs no hydration mismatch); and the
+                    binding passes the shared ten-case conformance suite 10/10, leaving zero
+                    listeners behind.
                   </p>
                 </section>
 
