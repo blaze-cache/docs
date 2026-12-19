@@ -7,6 +7,7 @@ import { Separator } from "./ui/separator"
 import { Button } from "./ui/button"
 import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes } from "lucide-react"
 import ArchitectureDiagram from "./ArchitectureDiagram"
+import { CodeBlock } from "./CodeBlock"
 import CopyButton from "./CopyButton"
 import ThemeToggle from "./ThemeToggle"
 import { RELEASES, type ReleaseId } from "../lib/releases"
@@ -1055,7 +1056,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
               <div className="mt-6 rounded-xl border border-border bg-card p-6 shadow-xl shadow-black/20 relative">
                 <h4 className="font-semibold text-lg mb-1">Quick Start</h4>
                 <p className="mb-3 text-sm text-muted-foreground">Core is the only requirement — copy the lines for the integrations you actually use.</p>
-                <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{quickStart}</code></pre><CopyButton text={quickStart} />
+                <CodeBlock code={quickStart} lang="bash" /><CopyButton text={quickStart} />
               </div>
             </section>
 
@@ -1073,7 +1074,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
                   <code className="font-mono text-sm text-flame">createCache(options?) → Promise&lt;BlazeCache&gt;</code>
                 </CardHeader>
                 <CardContent className="pt-6 relative">
-                  <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{coreExample}</code></pre><CopyButton text={coreExample} />
+                  <CodeBlock code={coreExample} lang="ts" /><CopyButton text={coreExample} />
                 </CardContent>
               </Card>
 
@@ -1116,7 +1117,7 @@ pnpm bench:ci         # --quick run + 20% regression gate
                       <code className="font-mono text-sm text-flame">typed per event — or one listener for every event</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`// One event type — the payload is typed to exactly that event.
+                      <CodeBlock code={`// One event type — the payload is typed to exactly that event.
 const offEvict = cache.on('evict', ({ key, value }) => {
   console.log('the cache dropped', key, value);
 });
@@ -1130,7 +1131,7 @@ cache.once('clear', () => console.log('first clear, only once'));
 
 cache.off('evict');   // every evict listener
 cache.off();          // every listener, period
-offEvict();           // …or just this one handle (idempotent)`}</code></pre><CopyButton text={`// One event type — the payload is typed to exactly that event.
+offEvict();           // …or just this one handle (idempotent)`} lang="ts" /><CopyButton text={`// One event type — the payload is typed to exactly that event.
 const offEvict = cache.on('evict', ({ key, value }) => {
   console.log('the cache dropped', key, value);
 });
@@ -1195,7 +1196,7 @@ offEvict();           // …or just this one handle (idempotent)`} />
                           <code className="font-mono text-sm text-flame">subscribe / subscribeMany / subscribeTag — new in {newIn}</code>
                         </CardHeader>
                         <CardContent className="pt-6 relative">
-                          <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`// The value-oriented front end of events: hand over a key, get the current value back.
+                          <CodeBlock code={`// The value-oriented front end of events: hand over a key, get the current value back.
 const stop = cache.subscribe('user:42', (user, change) => {
   console.log(change.type, user);      // 'set' → the new value, 'delete' → undefined
 });
@@ -1208,7 +1209,7 @@ const stopTag = cache.subscribeTag('user', ({ tag, keys, change }) => {
   console.log(tag, keys, change.type); // 'user', ['user:42'], 'invalidate'
 });
 
-stop(); stopMany(); stopTag();         // idempotent — also safe from inside a listener`}</code></pre><CopyButton text={`// The value-oriented front end of events: hand over a key, get the current value back.
+stop(); stopMany(); stopTag();         // idempotent — also safe from inside a listener`} lang="ts" /><CopyButton text={`// The value-oriented front end of events: hand over a key, get the current value back.
 const stop = cache.subscribe('user:42', (user, change) => {
   console.log(change.type, user);      // 'set' → the new value, 'delete' → undefined
 });
@@ -1266,7 +1267,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">createCache(&#123; indexes: true &#125;) → query / queryKeys / count</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{queryExample}</code></pre><CopyButton text={queryExample} />
+                      <CodeBlock code={queryExample} lang="ts" /><CopyButton text={queryExample} />
                     </CardContent>
                   </Card>
 
@@ -1324,7 +1325,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">REDACT_KEY_PATTERNS · isBlazeRecord · &lt;binding&gt;:&lt;feature&gt;</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{sharedExample}</code></pre><CopyButton text={sharedExample} />
+                      <CodeBlock code={sharedExample} lang="ts" /><CopyButton text={sharedExample} />
                     </CardContent>
                   </Card>
 
@@ -1384,7 +1385,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">createCache(&#123; persistence: … &#125;)</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{persistenceExample}</code></pre><CopyButton text={persistenceExample} />
+                      <CodeBlock code={persistenceExample} lang="ts" /><CopyButton text={persistenceExample} />
                     </CardContent>
                   </Card>
 
@@ -1439,7 +1440,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                         <code className="font-mono text-sm text-flame">createCache(&#123; persistence: &#123; tiered: true &#125; &#125;)</code>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{tieredExample}</code></pre><CopyButton text={tieredExample} />
+                        <CodeBlock code={tieredExample} lang="ts" /><CopyButton text={tieredExample} />
                       </CardContent>
                     </Card>
                     <ul className="mt-6 max-w-3xl list-disc space-y-2 pl-5 text-muted-foreground">
@@ -1488,7 +1489,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">flush · clear · hydrate · stats · rotate{has050 ? " · estimate · persist" : ""}</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{controlExample}</code></pre><CopyButton text={controlExample} />
+                      <CodeBlock code={controlExample} lang="ts" /><CopyButton text={controlExample} />
                     </CardContent>
                   </Card>
                   <p className="mt-6 max-w-3xl text-muted-foreground">
@@ -1508,7 +1509,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">rotate() switches the session bucket</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{accountsExample}</code></pre><CopyButton text={accountsExample} />
+                      <CodeBlock code={accountsExample} lang="ts" /><CopyButton text={accountsExample} />
                     </CardContent>
                   </Card>
                   <p className="mt-6 max-w-3xl text-muted-foreground">
@@ -1548,7 +1549,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">interface CachePersistence</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{adapterExample}</code></pre><CopyButton text={adapterExample} />
+                      <CodeBlock code={adapterExample} lang="ts" /><CopyButton text={adapterExample} />
                     </CardContent>
                   </Card>
                   <p className="mt-6 max-w-3xl text-muted-foreground">
@@ -1594,7 +1595,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">four ways to name the binary — or none</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{wasmExample}</code></pre><CopyButton text={wasmExample} />
+                      <CodeBlock code={wasmExample} lang="ts" /><CopyButton text={wasmExample} />
                     </CardContent>
                   </Card>
 
@@ -1646,7 +1647,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                         <CardTitle className="font-mono text-sm text-flame">Binary values — zero-copy reads</CardTitle>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{bytesExample}</code></pre><CopyButton text={bytesExample} />
+                        <CodeBlock code={bytesExample} lang="ts" /><CopyButton text={bytesExample} />
                       </CardContent>
                     </Card>
                     <Card className="border-border bg-card overflow-hidden">
@@ -1654,7 +1655,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                         <CardTitle className="font-mono text-sm text-flame">JS-authoritative hybrid mode</CardTitle>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{hybridExample}</code></pre><CopyButton text={hybridExample} />
+                        <CodeBlock code={hybridExample} lang="ts" /><CopyButton text={hybridExample} />
                       </CardContent>
                     </Card>
                   </div>
@@ -1703,7 +1704,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">multiTab: &#123; enabled: true, strategy: 'value' &#125;</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{multiTabExample}</code></pre><CopyButton text={multiTabExample} />
+                      <CodeBlock code={multiTabExample} lang="ts" /><CopyButton text={multiTabExample} />
                     </CardContent>
                   </Card>
                   <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1751,7 +1752,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">attach → snapshot / events / onEvent → detach</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{devtoolsExample}</code></pre><CopyButton text={devtoolsExample} />
+                      <CodeBlock code={devtoolsExample} lang="ts" /><CopyButton text={devtoolsExample} />
                     </CardContent>
                   </Card>
 
@@ -1812,7 +1813,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">&lt;DevtoolsPanel /&gt; · useDevtools() · commit()</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{panelExample}</code></pre><CopyButton text={panelExample} />
+                      <CodeBlock code={panelExample} lang="tsx" /><CopyButton text={panelExample} />
                     </CardContent>
                   </Card>
 
@@ -1963,7 +1964,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">resolveKey · makeTag / purgeKind · subscribeValue · restoreSnapshot</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{integrationExample}</code></pre><CopyButton text={integrationExample} />
+                      <CodeBlock code={integrationExample} lang="ts" /><CopyButton text={integrationExample} />
                     </CardContent>
                   </Card>
 
@@ -2018,7 +2019,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                       <code className="font-mono text-sm text-flame">BlazeProvider → useBlazeValue · useBlazeQueryState · useBlazeSet</code>
                     </CardHeader>
                     <CardContent className="pt-6 relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{reactExample}</code></pre><CopyButton text={reactExample} />
+                      <CodeBlock code={reactExample} lang="tsx" /><CopyButton text={reactExample} />
                     </CardContent>
                   </Card>
 
@@ -2124,7 +2125,7 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="relative">
-                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`import { createCache } from '@blaze-cache/core';
+                    <CodeBlock code={`import { createCache } from '@blaze-cache/core';
 import axios from 'axios';
 import { installBlazeCache } from '@blaze-cache/axios';
 import type { CachedAxiosResponse } from '@blaze-cache/axios';
@@ -2138,7 +2139,7 @@ res.headers['x-blaze-cache'];   // 'MISS' — went to the network
 
 const again = (await api.get('/users/42')) as CachedAxiosResponse;
 again.fromBlazeCache;           // true — replayed from the cache
-again.headers['x-blaze-cache']; // 'HIT'`}</code></pre><CopyButton text={`import { createCache } from '@blaze-cache/core';
+again.headers['x-blaze-cache']; // 'HIT'`} lang="ts" /><CopyButton text={`import { createCache } from '@blaze-cache/core';
 import axios from 'axios';
 import { installBlazeCache } from '@blaze-cache/axios';
 import type { CachedAxiosResponse } from '@blaze-cache/axios';
@@ -2165,7 +2166,7 @@ again.headers['x-blaze-cache']; // 'HIT'`} />
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="relative">
-                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`import { createCache } from '@blaze-cache/core';
+                    <CodeBlock code={`import { createCache } from '@blaze-cache/core';
 import axios from 'axios';
 import { blazeAdapter } from '@blaze-cache/axios';
 
@@ -2173,7 +2174,7 @@ const cache = await createCache({ persistence: { namespace: 'api' } });
 
 const api = axios.create({
   adapter: blazeAdapter({ cache, ttlMs: 30_000 }),
-});`}</code></pre><CopyButton text={`import { createCache } from '@blaze-cache/core';
+});`} lang="ts" /><CopyButton text={`import { createCache } from '@blaze-cache/core';
 import axios from 'axios';
 import { blazeAdapter } from '@blaze-cache/axios';
 
@@ -2262,7 +2263,7 @@ const api = axios.create({
                         <code className="font-mono text-sm text-flame">first call → MISS, second → HIT</code>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`import { createBlazeFetch } from '@blaze-cache/fetch';
+                        <CodeBlock code={`import { createBlazeFetch } from '@blaze-cache/fetch';
 
 const cachedFetch = createBlazeFetch(cache, { ttlMs: 30_000 });
 
@@ -2271,7 +2272,7 @@ res.headers.get('x-blaze-cache');   // 'MISS'
 
 const again = await cachedFetch('/api/users');
 again.headers.get('x-blaze-cache'); // 'HIT'
-await again.json();                 // replayed from the cache`}</code></pre><CopyButton text={`import { createBlazeFetch } from '@blaze-cache/fetch';
+await again.json();                 // replayed from the cache`} lang="ts" /><CopyButton text={`import { createBlazeFetch } from '@blaze-cache/fetch';
 
 const cachedFetch = createBlazeFetch(cache, { ttlMs: 30_000 });
 
@@ -2288,14 +2289,14 @@ await again.json();                 // replayed from the cache`} />
                         <code className="font-mono text-sm text-flame">assignable to typeof fetch</code>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`const asFetch: typeof fetch = cachedFetch;
+                        <CodeBlock code={`const asFetch: typeof fetch = cachedFetch;
 window.fetch = cachedFetch;  // caches every request in the app
 
 // skip the read and refresh the stored entry
 await cachedFetch('/api/users', { forceRefresh: true });
 
 // drop everything this wrapper has stored
-cache.invalidateTags('fetch');`}</code></pre><CopyButton text={`const asFetch: typeof fetch = cachedFetch;
+cache.invalidateTags('fetch');`} lang="ts" /><CopyButton text={`const asFetch: typeof fetch = cachedFetch;
 window.fetch = cachedFetch;  // caches every request in the app
 
 // skip the read and refresh the stored entry
@@ -2365,7 +2366,7 @@ cache.invalidateTags('fetch');`} />
                         <code className="font-mono text-sm text-flame">blazeKyHook(cache, options) → hooks</code>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`import ky from 'ky';
+                        <CodeBlock code={`import ky from 'ky';
 import { blazeKyHook } from '@blaze-cache/ky';
 import { createCache } from '@blaze-cache/core';
 
@@ -2381,7 +2382,7 @@ const res = await api.get('https://api.example.com/users');
 res.headers.get('x-blaze-cache'); // 'MISS'
 
 const again = await api.get('https://api.example.com/users');
-again.headers.get('x-blaze-cache'); // 'HIT'`}</code></pre><CopyButton text={`import ky from 'ky';
+again.headers.get('x-blaze-cache'); // 'HIT'`} lang="ts" /><CopyButton text={`import ky from 'ky';
 import { blazeKyHook } from '@blaze-cache/ky';
 import { createCache } from '@blaze-cache/core';
 
@@ -2405,14 +2406,14 @@ again.headers.get('x-blaze-cache'); // 'HIT'`} />
                         <code className="font-mono text-sm text-flame">createBlazeKy(cache, options) → ky instance</code>
                       </CardHeader>
                       <CardContent className="pt-6 relative">
-                        <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`import { createBlazeKy } from '@blaze-cache/ky';
+                        <CodeBlock code={`import { createBlazeKy } from '@blaze-cache/ky';
 
 const api = createBlazeKy(cache, {
   prefixUrl: 'https://api.example.com', // ky v1; ky v2 spells this baseUrl
   ttlMs: 30_000,
 });
 
-const users = await api.get('users').json();`}</code></pre><CopyButton text={`import { createBlazeKy } from '@blaze-cache/ky';
+const users = await api.get('users').json();`} lang="ts" /><CopyButton text={`import { createBlazeKy } from '@blaze-cache/ky';
 
 const api = createBlazeKy(cache, {
   prefixUrl: 'https://api.example.com', // ky v1; ky v2 spells this baseUrl
@@ -2486,7 +2487,7 @@ const users = await api.get('users').json();`} />
                           <code className="font-mono text-sm text-flame">blazeOfetch(instance, cache, options) → cached $fetch</code>
                         </CardHeader>
                         <CardContent className="pt-6 relative">
-                          <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{ofetchWrapExample}</code></pre><CopyButton text={ofetchWrapExample} />
+                          <CodeBlock code={ofetchWrapExample} lang="ts" /><CopyButton text={ofetchWrapExample} />
                         </CardContent>
                       </Card>
                       <Card className="border-border bg-card overflow-hidden">
@@ -2494,7 +2495,7 @@ const users = await api.get('users').json();`} />
                           <code className="font-mono text-sm text-flame">createBlazeOfetch(cache, options) → one bag, split apart</code>
                         </CardHeader>
                         <CardContent className="pt-6 relative">
-                          <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{ofetchCreateExample}</code></pre><CopyButton text={ofetchCreateExample} />
+                          <CodeBlock code={ofetchCreateExample} lang="ts" /><CopyButton text={ofetchCreateExample} />
                         </CardContent>
                       </Card>
                     </div>
@@ -2551,35 +2552,35 @@ const users = await api.get('users').json();`} />
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>createBlazeQueryClient</CardTitle><CardDescription>Create a QueryClient that mirrors every query.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border">const client = createBlazeQueryClient(&#123; cache &#125;)</pre><CopyButton text="const client = createBlazeQueryClient({ cache })" /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={"const client = createBlazeQueryClient({ cache })"} lang="ts" variant="compact" /><CopyButton text="const client = createBlazeQueryClient({ cache })" /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>useBlazeQuery</CardTitle><CardDescription>Starts from Blaze Cache with original dataUpdatedAt.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border">const data = useBlazeQuery(cache, &#123; ...options &#125;)</pre><CopyButton text="const data = useBlazeQuery(cache, { ...options })" /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={"const data = useBlazeQuery(cache, { ...options })"} lang="ts" variant="compact" /><CopyButton text="const data = useBlazeQuery(cache, { ...options })" /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>syncBlazeQueryCache</CardTitle><CardDescription>Manual event subscription.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border">const unsub = syncBlazeQueryCache(client, &#123; cache &#125;)</pre><CopyButton text="const unsub = syncBlazeQueryCache(client, { cache })" /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={"const unsub = syncBlazeQueryCache(client, { cache })"} lang="ts" variant="compact" /><CopyButton text="const unsub = syncBlazeQueryCache(client, { cache })" /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>useBlazeInfiniteQuery</CardTitle><CardDescription>Infinite scroll that seeds from the mirror.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`const { data } = useBlazeInfiniteQuery(cache, { queryKey: ['posts'], queryFn })`}</code></pre><CopyButton text={`const { data } = useBlazeInfiniteQuery(cache, { queryKey: ['posts'], queryFn })`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`const { data } = useBlazeInfiniteQuery(cache, { queryKey: ['posts'], queryFn })`} lang="ts" variant="compact" /><CopyButton text={`const { data } = useBlazeInfiniteQuery(cache, { queryKey: ['posts'], queryFn })`} /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>useBlazeMutation</CardTitle><CardDescription>Invalidates both caches after a successful mutation.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`const mutation = useBlazeMutation(cache, { mutationFn })`}</code></pre><CopyButton text={`const mutation = useBlazeMutation(cache, { mutationFn })`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`const mutation = useBlazeMutation(cache, { mutationFn })`} lang="ts" variant="compact" /><CopyButton text={`const mutation = useBlazeMutation(cache, { mutationFn })`} /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>useBlazeQueries</CardTitle><CardDescription>Batch of queries, all painting from the mirror.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`const results = useBlazeQueries(cache, [{ queryKey, queryFn }])`}</code></pre><CopyButton text={`const results = useBlazeQueries(cache, [{ queryKey, queryFn }])`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`const results = useBlazeQueries(cache, [{ queryKey, queryFn }])`} lang="ts" variant="compact" /><CopyButton text={`const results = useBlazeQueries(cache, [{ queryKey, queryFn }])`} /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>prefetchBlazeQuery</CardTitle><CardDescription>Imperative prefetch that writes to the mirror.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`await prefetchBlazeQuery(queryClient, { queryKey, queryFn })`}</code></pre><CopyButton text={`await prefetchBlazeQuery(queryClient, { queryKey, queryFn })`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`await prefetchBlazeQuery(queryClient, { queryKey, queryFn })`} lang="ts" variant="compact" /><CopyButton text={`await prefetchBlazeQuery(queryClient, { queryKey, queryFn })`} /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>dehydrate / hydrate</CardTitle><CardDescription>Persistence round trip for SSR / reload.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border">const state = dehydrateBlazeQueryClient(queryClient); hydrateBlazeQueryClient(queryClient, state);</pre><CopyButton text="const state = dehydrateBlazeQueryClient(queryClient); hydrateBlazeQueryClient(queryClient, state);" /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={"const state = dehydrateBlazeQueryClient(queryClient); hydrateBlazeQueryClient(queryClient, state);"} lang="ts" variant="compact" /><CopyButton text="const state = dehydrateBlazeQueryClient(queryClient); hydrateBlazeQueryClient(queryClient, state);" /></CardContent>
                 </Card>
               </div>
               <p className="mt-6 max-w-3xl text-muted-foreground">
@@ -2644,15 +2645,15 @@ const users = await api.get('users').json();`} />
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>useBlazeSWR</CardTitle><CardDescription>Hook that paints instantly from Blaze Cache.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`const { data } = useBlazeSWR(cache, '/api/users', fetcher, { ttlMs: 60_000, tags: ['users'] })`}</code></pre><CopyButton text={`const { data } = useBlazeSWR(cache, '/api/users', fetcher, { ttlMs: 60_000, tags: ['users'] })`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`const { data } = useBlazeSWR(cache, '/api/users', fetcher, { ttlMs: 60_000, tags: ['users'] })`} lang="ts" variant="compact" /><CopyButton text={`const { data } = useBlazeSWR(cache, '/api/users', fetcher, { ttlMs: 60_000, tags: ['users'] })`} /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>blazeSWRMiddleware</CardTitle><CardDescription>Wires the same behaviour into SWRConfig.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`SWRConfig value={{ provider: () => new Map(), use: [blazeSWRMiddleware({ cache })] }}`}</code></pre><CopyButton text={`SWRConfig value={{ provider: () => new Map(), use: [blazeSWRMiddleware({ cache })] }}`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`SWRConfig value={{ provider: () => new Map(), use: [blazeSWRMiddleware({ cache })] }}`} lang="ts" variant="compact" /><CopyButton text={`SWRConfig value={{ provider: () => new Map(), use: [blazeSWRMiddleware({ cache })] }}`} /></CardContent>
                 </Card>
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>resolveBlazeKey</CardTitle><CardDescription>Imperative key for direct cache reads.</CardDescription></CardHeader>
-                  <CardContent className="relative"><pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-xs font-mono border border-border"><code>{`cache.get(resolveBlazeKey('/api/users'))`}</code></pre><CopyButton text={`cache.get(resolveBlazeKey('/api/users'))`} /></CardContent>
+                  <CardContent className="relative"><CodeBlock code={`cache.get(resolveBlazeKey('/api/users'))`} lang="ts" variant="compact" /><CopyButton text={`cache.get(resolveBlazeKey('/api/users'))`} /></CardContent>
                 </Card>
               </div>
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2683,9 +2684,9 @@ const users = await api.get('users').json();`} />
                 <Card className="border-border bg-card">
                   <CardHeader><CardTitle>Basic Cache Usage</CardTitle></CardHeader>
                   <CardContent className="relative">
-                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`cache.set('user:42', { name: 'Ada' }, { ttlMs: 30_000, tags: ['user:42'] });
+                    <CodeBlock code={`cache.set('user:42', { name: 'Ada' }, { ttlMs: 30_000, tags: ['user:42'] });
 const user = cache.get('user:42');
-cache.invalidateTags('user:42');`}</code></pre><CopyButton text="cache.set('user:42', { name: 'Ada' }, { ttlMs: 30_000, tags: ['user:42'] });
+cache.invalidateTags('user:42');`} lang="ts" /><CopyButton text="cache.set('user:42', { name: 'Ada' }, { ttlMs: 30_000, tags: ['user:42'] });
 const user = cache.get('user:42');
 cache.invalidateTags('user:42');" />
                   </CardContent>
@@ -2696,10 +2697,10 @@ cache.invalidateTags('user:42');" />
                     {isCurrent && <CardDescription>Typed per event — or one wildcard listener for all ten.</CardDescription>}
                   </CardHeader>
                   <CardContent className="relative">
-                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{isCurrent ? `cache.on('evict', ({ key, value }) => console.log('dropped', key, value));
+                    <CodeBlock code={isCurrent ? `cache.on('evict', ({ key, value }) => console.log('dropped', key, value));
 cache.on((event) => console.log(event.type));   // wildcard — every event` : `const unsubscribe = cache.on((change) => {
   if (change.type === 'set') console.log('set:', change.key);
-});`}</code></pre><CopyButton text={isCurrent ? `cache.on('evict', ({ key, value }) => console.log('dropped', key, value));
+});`} lang="ts" /><CopyButton text={isCurrent ? `cache.on('evict', ({ key, value }) => console.log('dropped', key, value));
 cache.on((event) => console.log(event.type));   // wildcard — every event` : `const unsubscribe = cache.on((change) => {
   if (change.type === 'set') console.log('set:', change.key);
 });`} />
@@ -2712,12 +2713,12 @@ cache.on((event) => console.log(event.type));   // wildcard — every event` : `
                       <CardDescription>New in {newIn} — the value-oriented front end of events.</CardDescription>
                     </CardHeader>
                     <CardContent className="relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`const stop = cache.subscribe('user:42', (user, change) => {
+                      <CodeBlock code={`const stop = cache.subscribe('user:42', (user, change) => {
   console.log(change.type, user);   // 'set' → new value, 'delete' → undefined
 });
 
 cache.set('user:42', { name: 'Ada' });
-stop();                             // idempotent — safe from inside a listener`}</code></pre><CopyButton text={`const stop = cache.subscribe('user:42', (user, change) => {
+stop();                             // idempotent — safe from inside a listener`} lang="ts" /><CopyButton text={`const stop = cache.subscribe('user:42', (user, change) => {
   console.log(change.type, user);   // 'set' → new value, 'delete' → undefined
 });
 
@@ -2730,11 +2731,11 @@ stop();                             // idempotent — safe from inside a listene
                   <Card className="border-border bg-card">
                     <CardHeader><CardTitle>Introspection without side effects</CardTitle><CardDescription>New in the 0.3 line — none of these records a hit or a miss.</CardDescription></CardHeader>
                     <CardContent className="relative">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{`cache.size();                                // entries present and unexpired
+                      <CodeBlock code={`cache.size();                                // entries present and unexpired
 cache.capacity();                           // the maximum you configured
 cache.peek('user:42');                      // read without a hit/miss
 cache.ttl('user:42');                       // ms left, or undefined
-cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the value`}</code></pre><CopyButton text={`cache.size();                                // entries present and unexpired
+cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the value`} lang="ts" /><CopyButton text={`cache.size();                                // entries present and unexpired
 cache.capacity();                           // the maximum you configured
 cache.peek('user:42');                      // read without a hit/miss
 cache.ttl('user:42');                       // ms left, or undefined
@@ -2776,7 +2777,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                                 <CardDescription>{item.when}</CardDescription>
                               </CardHeader>
                               <CardContent className="pt-6 relative">
-                                <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{item.code}</code></pre>
+                                <CodeBlock code={item.code} lang="ts" />
                                 <CopyButton text={item.code} />
                               </CardContent>
                             </Card>
@@ -2908,7 +2909,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                       <CardDescription>{note}</CardDescription>
                     </CardHeader>
                     <CardContent className="relative mt-auto">
-                      <pre className="overflow-x-auto rounded-lg bg-code p-4 pr-16 text-sm font-mono leading-7 border border-border text-foreground"><code>{cmd}</code></pre>
+                      <CodeBlock code={cmd} lang="bash" />
                       <CopyButton text={cmd} />
                       <a
                         href={`https://github.com/blaze-cache/blaze-cache/tree/main/${dir}`}
@@ -3035,7 +3036,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
                     <a href="https://github.com/blaze-cache/blaze-cache/blob/main/docs/benchmarks/RESULTS.md" target="_blank" rel="noreferrer" className="text-flame underline underline-offset-4">published results</a>.
                   </p>
                   <div className="mt-6 rounded-xl border border-border bg-card p-6 relative">
-                    <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm font-mono leading-7 border border-border text-foreground"><code>{benchmarkExample}</code></pre><CopyButton text={benchmarkExample} />
+                    <CodeBlock code={benchmarkExample} lang="bash" /><CopyButton text={benchmarkExample} />
                   </div>
                 </section>
 
@@ -3108,7 +3109,7 @@ cache.touch('user:42', { ttlMs: 60_000 });  // renew the deadline, keep the valu
               <Card className="mt-6 border-border bg-card/60">
                 <CardHeader><CardTitle>Repository Layout</CardTitle></CardHeader>
                 <CardContent>
-                  <pre className="overflow-x-auto rounded-lg bg-code p-4 text-xs font-mono border border-border text-foreground"><code>{release.layout}</code></pre>
+                  <CodeBlock code={release.layout} lang="text" variant="compact" />
                 </CardContent>
               </Card>
 

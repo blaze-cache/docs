@@ -115,3 +115,24 @@ body {
 
 /* Responsive code blocks */
 pre { white-space: pre-wrap; word-break: break-word; }
+
+/*
+ * Syntax highlighting (components/CodeBlock.tsx via lib/highlight.ts).
+ *
+ * Shiki tokenizes with VS Code's light-plus/dark-plus pair and emits no color of its
+ * own: every token span carries both palettes as custom properties. The `dark` class
+ * on <html> (ThemeToggle) decides which one wins, so a theme switch is pure CSS.
+ */
+.shiki-code span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style, inherit);
+  font-weight: var(--shiki-light-font-weight, inherit);
+  text-decoration: var(--shiki-light-text-decoration, inherit);
+}
+
+.dark .shiki-code span {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style, inherit);
+  font-weight: var(--shiki-dark-font-weight, inherit);
+  text-decoration: var(--shiki-dark-text-decoration, inherit);
+}
