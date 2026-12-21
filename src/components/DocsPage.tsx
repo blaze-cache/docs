@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/
 import { Badge } from "./ui/badge"
 import { Separator } from "./ui/separator"
 import { Button } from "./ui/button"
-import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes, Server } from "lucide-react"
+import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes, Server, Leaf, TreePine } from "lucide-react"
 import ArchitectureDiagram from "./ArchitectureDiagram"
 import { CodeBlock } from "./CodeBlock"
 import CopyButton from "./CopyButton"
@@ -720,6 +720,62 @@ function Todos() {
   fetch('/api/todos');
   return <List hydrated={hydrated} todos={todos} />;
 }`
+  const vueExample = `import { createBlazePlugin, useBlaze, useBlazeValue, useBlazeQuery, useBlazeTag, trigger } from '@blaze-cache/vue';
+
+// One plugin per app — it injects the cache, or creates one from options, and hands
+// back 'ready' to await before mount(). No wasm, no IndexedDB, no DOM at import time.
+createApp(App).use(createBlazePlugin(cache));
+
+// The cache itself — generically typed, never nullable: a component that renders
+// before an options/factory source has produced it throws a named error instead of
+// quietly receiving null.
+const cache = useBlaze();
+
+// A live value as a shallowRef over the cache's own reference: cached objects are
+// never deep-proxied, so identity is preserved and an unrelated write to another
+// key leaves the reference stable.
+const user = useBlazeValue<User>('user:' + id);
+
+// A page that stays live: cursor-paged rows plus loadMore()/refresh(). Reactive
+// queries require createCache({ indexes: true }) — with indexes off they throw,
+// naming the option. Pass a getter when the filter depends on reactive state.
+const todos = useBlazeQuery<Todo>(() => ({ prefix: 'todos:', limit: 20, includeValues: true }));
+todos.value.items;      // rows for the current page
+todos.value.loadMore(); // the next page — it shows it, it does not accumulate
+todos.value.refresh();  // restart from page one
+
+// Recomputes exactly when the tag's membership changes — a membership-stable
+// array, so writes to an unchanged key set never fire the watcher.
+const drafts = useBlazeTag('draft');
+
+// trigger() wraps triggerRef: in-place mutation of a cached object does not
+// notify (a deep proxy on the read path is exactly what this binding avoids) —
+// this is the explicit escape hatch, one notification, same reference.
+trigger(user);`
+  const piniaExample = `import { blazePiniaPlugin, purgeBlazePinia } from '@blaze-cache/pinia';
+
+// The binding installs on the pinia the app was created with — the cache reaches
+// it through the injection graph, and the binding never creates one itself.
+const pinia = createPinia().use(blazePiniaPlugin);
+createApp(App).use(createBlazePlugin(cache)).use(pinia);
+
+// Per store: 'blaze' is the whole opt-in, and 'blaze: {}' is a complete
+// configuration. A store without it is untouched — no listener, no key, no write.
+export const useCartStore = defineStore('cart', {
+  state: () => ({ items: [], coupon: null }),
+  blaze: { ttlMs: 60_000, tags: ['session'], pick: ['items'] },
+});
+
+// Store → cache: every change to the picked state writes through (detached
+// $subscribe, sync flush). Cache → store: a restore, an invalidation or another
+// tab patches the store back — but never over an edit in progress.
+// Hydration runs before either direction is wired up, so the first client pass
+// neither re-writes storage nor broadcasts; afterwards insert-if-absent, a local
+// edit wins and absence always clears.
+
+// Purge one store or every record this plugin wrote — segment by segment, so
+// purging 'cart' never reaches 'cart2'.
+purgeBlazePinia(cache, 'cart');`
   const benchmarkExample = `pnpm bench            # Node: 10 scenarios × 5 payload sizes × 2 kinds
 pnpm bench:browser    # the identical suite in headless Chrome
 pnpm bench:ci         # --quick run + 20% regression gate
@@ -2144,6 +2200,113 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     seeded list is identical, and React logs no hydration mismatch); and the
                     binding passes the shared ten-case conformance suite 10/10, leaving zero
                     listeners behind.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+
+                <section id="vue" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Leaf size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Vue Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/vue</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The Vue binding: a plugin that injects the cache, and composables that read
+                    it as <code>shallowRef</code>s over the shared subscription multiplexer — so
+                    any number of components, plugins and other frameworks on the same page still
+                    hold exactly one wildcard listener per cache, and the last scope to dispose
+                    removes it. Every read hands back the cache&apos;s own reference, never a deep
+                    copy of it.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">createBlazePlugin → useBlaze · useBlazeValue · useBlazeQuery · useBlazeTag</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <CodeBlock code={vueExample} lang="ts" /><CopyButton text={vueExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "createBlazePlugin(source, options?)", sig: "app.use(...) · ready", desc: "The plugin: a ready-made cache, createCache options, or a factory of one. install() provides the cache under BLAZE_INJECTION_KEY — a Symbol.for, so two installed copies still find each other's provide — and 'ready' resolves with the cache: await it before mount() when the source was options or a factory, this binding's equivalent of React's provider fallback. options.onError is the single sink for every failure beneath the plugin." },
+                      { name: "useBlaze()", sig: "() => BlazeCache", desc: "The injected cache, generically typed and never nullable. A component that renders before an options/factory source has produced it throws the named error — 'no plugin above', 'creation failed', 'still creating' — instead of receiving null, and a failed creation rethrows the original error rather than a stand-in." },
+                      { name: "useBlazeValue(key, options?)", sig: "shallowRef<V | undefined>", desc: "The live value at key as a shallowRef over the cache's own reference: no deep clone, no deep proxy on the read path, so a cached object keeps its identity and an unrelated write to another key leaves the reference stable. Subscribes through the shared multiplexer; throttleMs batches a synchronous burst into one update, and a delivery failure goes to onError without taking its peers down." },
+                      { name: "useBlazeQuery(filter, options?)", sig: "shallowRef<items · nextCursor · loadMore · refresh>", desc: "A live page — the current items, nextCursor, loadMore() showing the next page and refresh() restarting at page one, under the 0.5 cursor rule where cursors survive anchor deletion. The filter may be an object or a getter, so a filter that depends on reactive state re-runs the query. Reactive queries require createCache({ indexes: true }); with indexes off they throw core's setup error naming the option, and tiered mode goes through queryAsync()." },
+                      { name: "useBlazeTag(tag, options?)", sig: "shallowRef<readonly string[]>", desc: "The keys currently carrying tag, as a membership-stable shallowRef: watch(keys, ...) re-runs exactly when membership changes, so writes to an unchanged key set never fire it — revalidateTag-shaped invalidation, with the multiplexer handing out the same array while nothing changed." },
+                      { name: "trigger(ref)", sig: "wraps triggerRef", desc: "The escape hatch: in-place mutation of a cached object deliberately does not notify — a deep proxy on the read path is what this binding avoids — so replace the value, or call trigger(user) for exactly one notification on the same reference." },
+                      { name: "Scope-bound cleanup", sig: "getCurrentScope() · onScopeDispose", desc: "Unmounting the component is the unsubscription: every composable stops through the component's own effect scope, and the cache's shared wildcard listener is removed when the last scope disposes. Three providers, five hooks and a devtools panel still pay for exactly one listener per cache." },
+                      { name: "One copy, always", sig: "peers: vue >= 3.5 · integration-core", desc: "ESM, sideEffects: false, and neither wasm nor IndexedDB is reached statically or dynamically. The package-shape tests pin the single entry point, the peers that keep one copy of every shared module and the never-static-core rule, and the duplicate-instance CI gate walks this graph too." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Verified like the other bindings, not just typed: the package-shape tests pin
+                    the entry point, the peers and the never-static-core rule; the binding passes
+                    the shared ten-case conformance suite 10/10 with zero skips — scope disposal
+                    leaves zero listeners behind — and the size gate budgets the whole package at
+                    1.7 kB gzip, externalizing its peers so the number measures only this code.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+
+                <section id="pinia" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><TreePine size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Pinia Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/pinia</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    Pinia persistence: a store plugin that writes declared stores through that
+                    same multiplexer, in both directions — the store persists itself on every
+                    change to its picked state, and the cache (a restore, an explicit write, an
+                    invalidation, another tab) patches the store back. A store that never
+                    declares <code>blaze</code> is untouched: no listener, no key, no write.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">blazePiniaPlugin · blaze · purgeBlazePinia</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <CodeBlock code={piniaExample} lang="ts" /><CopyButton text={piniaExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "blazePiniaPlugin", sig: "pinia.use(...)", desc: "The store plugin: installed once, it wires every store that declares blaze and leaves the rest alone. It resolves the cache the Vue plugin provided through the injection graph, so a pinia used with no app at all fails with the missing-plugin error instead of something confusing — and it never creates a cache itself." },
+                      { name: "blaze: { key, ttlMs, tags, pick }", sig: "per store · 'blaze: {}' is complete", desc: "The whole opt-in. key names the record inside the store (default 'state'; the cache key is pinia:<store>$<id>), ttlMs sets expiry — omitted means never expires, core's rule — tags ride beneath framework → pinia → pinia:<store>, and pick narrows the persisted fields. pick defaults to every own field $state has at store creation, which is why a field added later is not tracked." },
+                      { name: "Store → cache", sig: "$subscribe detached · sync flush", desc: "Every change to the picked state writes through on a detached $subscribe with a sync flush: the subscription is the store's own, so the binding never keeps the store alive, and the write lands before the frame that made it." },
+                      { name: "Cache → store", sig: "patched back, never over an edit", desc: "A restore, an explicit cache.set, an invalidation or another tab patches the store back — but never over an edit in progress: a baseline captured after the restore may only fill fields the store still agrees on, so a stale record cannot clobber what the user just typed." },
+                      { name: "The restore contract", sig: "hydration runs first · $patch", desc: "Hydration runs before either direction is wired up, so the first client pass neither re-writes what it just read nor broadcasts it — no re-persisting the restore, no broadcast loop, no flash between 'restored' and 'live'. Afterwards three rules keep the directions from fighting: insert-if-absent, a local edit wins, absence always clears." },
+                      { name: "purgeBlazePinia(cache, storeId?)", sig: "purge one store or every pinia record", desc: "purgeKind, segment by segment: purgeBlazePinia(cache, 'cart') drops pinia:cart and its records and never reaches cart2; called without a storeId it purges every record this plugin wrote, leaving other frameworks' records alone." },
+                      { name: "Store-scoped cleanup", sig: "$dispose is the unsubscription", desc: "Cleanup is tied to the store's own effect scope, not component unmounts: stores outlive components, so $dispose unsubscribes and a component unmounting deliberately leaves the binding running. The last store to dispose removes the cache's shared wildcard listener." },
+                      { name: "Binds, never creates", sig: "peers: vue >= 3.5 · pinia >= 2 || ^3", desc: "The package does not even name @blaze-cache/core: it binds the cache createBlazePlugin installed. ESM, sideEffects: false, no wasm or IndexedDB statically or dynamically — and the pinia 2 matrix CI job re-runs the whole suite against pinia@^2, so the peer range is exercised on every PR rather than merely declared." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    Both directions are pinned by tests, not prose: 28 offline tests cover the
+                    restore contract&apos;s three rules — a restore never re-writes storage, a
+                    local edit always wins, absence always clears — plus the shared ten-case
+                    conformance suite 10/10 with a runs-twice-clean pass on one cache, all
+                    inside a 1.1 kB gzip budget that externalizes its peers.
                   </p>
                 </section>
 
