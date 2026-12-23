@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/
 import { Badge } from "./ui/badge"
 import { Separator } from "./ui/separator"
 import { Button } from "./ui/button"
-import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes, Server, Leaf, TreePine } from "lucide-react"
+import { Flame, Zap, ShieldCheck, Database, BookOpen, Terminal, Component, Menu, X, Globe, Sparkles, Radio, Wind, PlayCircle, ExternalLink, Search, Bug, Atom, Boxes, Server, Leaf, TreePine, Layers, Route } from "lucide-react"
 import ArchitectureDiagram from "./ArchitectureDiagram"
 import { CodeBlock } from "./CodeBlock"
 import CopyButton from "./CopyButton"
@@ -776,6 +776,58 @@ export const useCartStore = defineStore('cart', {
 // Purge one store or every record this plugin wrote — segment by segment, so
 // purging 'cart' never reaches 'cart2'.
 purgeBlazePinia(cache, 'cart');`
+  const svelteExample = `import { setBlazeContext, blazeStore, blazeQueryStore } from '@blaze-cache/svelte';
+import { blazeValue } from '@blaze-cache/svelte/runes';
+
+// Root component: one hand-off, everything beneath reads through it.
+setBlazeContext(cache);
+
+// Store path (Svelte 4 + 5) — a readable over subscribeValue: the cache's
+// live reference by identity, never cloned, never deep-proxied. Unmounting
+// the component is the unsubscription.
+const me = blazeStore<User>('user:me');
+
+// A page that stays live: cursor-paged rows plus loadMore()/refresh(),
+// re-run on every mutation through the shared multiplexer. Reactive
+// queries require createCache({ indexes: true }) and throw core's
+// setup error naming it otherwise; tiered mode goes through queryAsync().
+const todos = blazeQueryStore<Todo>({ prefix: 'todos:', limit: 20, includeValues: true });
+$todos.items;       // rows for the current page
+$todos.loadMore();  // the next page — it shows it, it does not accumulate
+$todos.refresh();   // restart from page one
+
+// Runes path (Svelte >= 5.7), behind /runes: the same subscription bridged
+// through createSubscriber and held in $state.raw — never plain $state,
+// whose deep proxy would hand every template a copy.
+const user = blazeValue<User>(\`user:\${id}\`);
+user.current;       // reading registers the reader; identity is preserved`
+  const sveltekitExample = `// src/lib/blaze.ts (or #lib/blaze) — the app's one cache, browser only
+import { browser } from '$app/env';
+import { createBlazeKitCache } from '@blaze-cache/sveltekit';
+
+// Top-level await: every importer waits for it, so the cache exists before
+// the first component initialises. On the server the ternary never calls the
+// package, so the dynamic import('@blaze-cache/core') stays unexecuted.
+export const cache = browser
+  ? await createBlazeKitCache({ browser, persistence: { namespace: 'my-app' } })
+  : undefined;
+
+// src/hooks.client.ts
+import '#lib/blaze';
+
+// src/routes/+layout.server.ts — this request's records, built per request
+import { makeSnapshotFromRecords } from '@blaze-cache/integration-core/snapshot';
+export const load = async () => ({
+  blaze: makeSnapshotFromRecords([{ key: 'user:me', value: await getUser(), tags: ['user'] }]),
+});
+
+// src/routes/+layout.svelte
+import { setBlazeKitContext } from '@blaze-cache/sveltekit';
+const blaze = setBlazeKitContext({ browser, cache, snapshot: data.blaze });
+
+// The layout outlives client-side navigations: re-stage on every flush.
+// restore() is insert-if-absent and idempotent, so firing it is free.
+$effect.pre(() => blaze.restore(data.blaze));`
   const benchmarkExample = `pnpm bench            # Node: 10 scenarios × 5 payload sizes × 2 kinds
 pnpm bench:browser    # the identical suite in headless Chrome
 pnpm bench:ci         # --quick run + 20% regression gate
@@ -2307,6 +2359,118 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     local edit always wins, absence always clears — plus the shared ten-case
                     conformance suite 10/10 with a runs-twice-clean pass on one cache, all
                     inside a 1.1 kB gzip budget that externalizes its peers.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+
+                <section id="svelte" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Layers size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Svelte Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/svelte</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The Svelte binding, two ways to read the cache: <code>readable</code> stores for
+                    Svelte 4 and 5, and a runes path behind <code>/runes</code> for Svelte ≥ 5.7. Both
+                    are the same subscription machinery over the shared multiplexer, so any number
+                    of components still pay for exactly one wildcard listener per cache, and every
+                    read hands back the cache&apos;s own reference — never a clone, never a deep proxy.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">setBlazeContext → blazeStore · blazeQueryStore · blazeValue (/runes)</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <CodeBlock code={svelteExample} lang="ts" /><CopyButton text={svelteExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "setBlazeContext(cache, options?)", sig: "root hand-off → { cache, onError }", desc: "Installs the cache once at the root of the component tree, with one onError sink for every failure beneath it. getBlazeContext() reads it back under a Symbol.for key, so two installed copies still meet in the same context; with no ancestor set it throws an actionable error at initialisation instead of failing at first read." },
+                      { name: "blazeStore<V>(key, options?)", sig: "readable<V | undefined>", desc: "The live value at key over subscribeValue: the cache's reference by identity, so an unrelated write to another key leaves it alone. It reads through the restored snapshot overlay, so a server-staged record is visible on the very first client pass — no mismatch, no post-hydration flicker. On a tiered cache it reads memory only. Svelte's auto-subscription makes unmount the unsubscription; in-place mutation deliberately does not notify." },
+                      { name: "blazeQueryStore<V>(filter, options?)", sig: "items · nextCursor · loadMore · refresh", desc: "A page that stays live: it re-runs the query on every mutation through the shared multiplexer (not a component-local listener). Reactive queries require createCache({ indexes: true }) and throw core's setup error naming the option otherwise; loadMore() shows the next page without accumulating, refresh() restarts even past a cursor the filter carried, and tiered mode opens on 'pending' through queryAsync()." },
+                      { name: "blazeValue<V>(key, options?)", sig: "/runes · $state.raw cell · .current", desc: "The runes path (Svelte ≥ 5.7): a createSubscriber bridge holding the value in $state.raw. Reading handle.current from a template, $derived or $effect registers the reader (refcounted, torn down with the last one) and returns the value; reading outside an effect returns the last delivered value without subscribing." },
+                      { name: "Why $state.raw, never $state", sig: "identity is a state kind", desc: "Rune state is deep-reactive by default — plain $state(cachedObject) stores a deep proxy, and every template reading it gets a copy, so x === cache.peek(key) goes false. $state.raw stores the value as-is; the compiled difference is exact ($.state(x) vs $.state($.proxy(x))). The conformance suite runs in runes mode with an Object.is assertion, so a future refactor to plain $state fails CI." },
+                      { name: "Which path? Store or runes", sig: "Svelte 4 and 5 · runes ≥ 5.7", desc: "Pick by your Svelte version and style, not by features: both preserve identity and both remove their listeners on teardown. The store path is a readable plus $store auto-subscription; the runes path is a $state.raw cell read as handle.current, with createSubscriber's refcount removing the last reader's subscription." },
+                      { name: "SSR boundaries", sig: "import-safe on the server", desc: "No wasm, no IndexedDB, no DOM at module scope: importing the package is SSR-safe and nothing here ever creates a cache — it arrives ready-made through the context. Create it in hooks.client.ts when browser is true, have load return the snapshot, and the stores read it on the first pass." },
+                      { name: "One copy, always", sig: "peers: svelte ^4.2 || ^5 · integration-core", desc: "ESM, sideEffects: false. The duplicate-instance CI gate walks this graph too: the context key is Symbol.for-guarded, so two copies would still meet in one context — which is exactly why one resolved copy per graph matters, since a second copy is normally a second version cooperating silently through the same key." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    28 offline tests mount real Svelte components in <code>happy-dom</code>: the
+                    shared ten-case conformance suite <em>twice</em> — store path and runes mode,
+                    each 10/10 with zero skips and zero listener residue — exact teardown on
+                    unmount, the <code>$state.raw</code> identity contract with a plain-
+                    <code>$state</code> hazard control beside it, cursor paging, the tiered
+                    <code>queryAsync()</code> path, and <code>expect-type</code> cases under both{" "}
+                    <code>bundler</code> and <code>node16</code>. The <code>svelte 4 matrix</code>{" "}
+                    job re-pins Svelte 4.2 and re-runs the suite with the runes cases skipped.
+                  </p>
+                </section>
+
+                <Separator className="my-16 bg-border" />
+
+                <section id="sveltekit" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Route size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">SvelteKit Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/sveltekit</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    SvelteKit SSR wiring: the cache is created only in the browser from{" "}
+                    <code>hooks.client.ts</code>, the server renders from a per-request facade over
+                    the <code>load</code> snapshot, and the root layout hands the whole thing to
+                    every component in one call. The snapshot travels through SvelteKit&apos;s own{" "}
+                    <code>data</code> mechanism, so nothing is serialised, transported or redacted
+                    twice.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">createBlazeKitCache · setBlazeKitContext · BlazeKitServerCache</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <CodeBlock code={sveltekitExample} lang="ts" /><CopyButton text={sveltekitExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "createBlazeKitCache({ browser, ...options })", sig: "Promise<BlazeCache<V> | undefined>", desc: "Takes core's BlazeCacheOptions plus browser from $app/env. When browser is false it resolves undefined before the single dynamic import('@blaze-cache/core'), so the wasm-backed root is never reached on the server. Call it once at module scope with top-level await: every importer waits, so the cache exists before the first component initialises and hydration cannot race it." },
+                      { name: "setBlazeKitContext({ browser, cache, snapshot })", sig: "→ { cache, restore }", desc: "One call, both environments. Browser: stages the snapshot beside the real cache (insert-if-absent — a hydration-time IndexedDB value or an app write is never clobbered) and installs the cache into Svelte's context. Server: builds a fresh BlazeKitServerCache over the same records and installs that. Throws at initialisation, naming createBlazeKitCache, when browser: true arrives without a cache." },
+                      { name: "blaze.restore(snapshot)", sig: "idempotent re-stage", desc: "The layout outlives client-side navigations, so data changes without re-running initialisation: wire restore(data.blaze) to a reactive statement and the next reader gets the fresh records. Insert-if-absent and idempotent, so firing on every flush costs nothing." },
+                      { name: "BlazeKitServerCache", sig: "per-request BlazeCache facade", desc: "The SSR half: a synchronous, in-memory view of one request's records with has/peek/keys/keysWithTag/tagsOf, query/queryAsync and local-only writes. Its query contract mirrors core exactly (ascending keys, last-key cursors, tags, ttlRange, where under fullScan, includeValues caps) and rejects what core rejects with the same errors, so a misconfigured filter fails identically on both sides. No module singleton: concurrent renders share nothing." },
+                      { name: "The snapshot bridge", sig: "makeSnapshotFromRecords → data", desc: "The server's load builds the snapshot with the shared bridge from @blaze-cache/integration-core/snapshot (server-safe: its only core import is core/shared) and returns it as plain data; the client's layout receives it. A malformed or version-unsupported snapshot degrades to an empty cache on both sides instead of throwing during render." },
+                      { name: "The server-bundle gate", sig: "examples/sveltekit · check-server-bundle", desc: "The build fails if the built server graph carries blaze_cache_wasm, any indexedDB, or a static import outside integration-core/snapshot + core/shared. It follows relative and @blaze-cache/* edges into packages, strips comments first (doc examples are not edges), and is non-vacuous: the walk must visit files and the [blaze-cache] markers must be present." },
+                      { name: "SSR parity, proven", sig: "Playwright · adapter-node build", desc: "Against the production node build: the hydration gate flips ['false','true'] exactly once, the seeded list never changes between the server paint and the first client pass, no hydration warnings or page errors are logged, and the snapshot's records are staged (readRestored) while cache.has stays false — reading never writes. The example ships on SvelteKit 3: the kit 2 line's five npm advisories have no 2.x fix, so the audit is clean only after the jump." },
+                      { name: "No kit dependency", sig: "peers: svelte >= 5 · svelte · integration-core", desc: "The package never imports $app/* for the app — you pass browser in, which is why it works across SvelteKit versions. ESM, sideEffects: false, no wasm or IndexedDB at module scope; the dynamic core import is browser-gated and stays an unexecuted line during SSR." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    27 offline tests: 2 SSR render tests plus 25 browser tests covering the browser
+                    gate, the context contract (install, named throw, restore for navigations), the
+                    facade&apos;s reads, query and local writes against core&apos;s semantics,
+                    package shape and import-time safety of the shipped modules, with type
+                    contracts under both <code>bundler</code> and <code>node16</code> resolution.
+                    The example&apos;s Playwright suite then proves the same contract end-to-end
+                    through a real SvelteKit server render.
                   </p>
                 </section>
 
