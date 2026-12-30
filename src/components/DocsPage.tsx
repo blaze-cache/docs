@@ -828,6 +828,40 @@ const blaze = setBlazeKitContext({ browser, cache, snapshot: data.blaze });
 // The layout outlives client-side navigations: re-stage on every flush.
 // restore() is insert-if-absent and idempotent, so firing it is free.
 $effect.pre(() => blaze.restore(data.blaze));`
+  const solidExample = `// main.tsx — one provider over the ready-made cache. Client-only by contract:
+// every entry point checks isServer from solid-js/web first, so a server
+// render throws an explained error instead of half-working.
+import { render } from 'solid-js/web';
+import { BlazeProvider } from '@blaze-cache/solid';
+
+render(() => (
+  <BlazeProvider cache={cache} onError={(error, source) => report(error, source)}>
+    <App />
+  </BlazeProvider>
+), rootEl);
+
+// App.tsx
+import { useBlaze, createBlazeValue, createBlazeQuery, createBlazeAsyncValue } from '@blaze-cache/solid';
+
+const { cache } = useBlaze<Todo>();   // throws with an actionable error when missing
+
+// The cache's live reference — Solid signals compare by identity, so there is
+// nothing to clone or proxy. The seed reads the snapshot overlay; later reads peek.
+const me = createBlazeValue<User>('user:me');
+
+// A page that stays live: cursor-paged rows plus loadMore()/refresh(). The filter
+// may be a getter — () => ({ prefix, limit: pageSize() }) — and its content is the
+// subscription identity. Reactive queries need createCache({ indexes: true }).
+const todos = createBlazeQuery<Todo>({ prefix: 'todos:', limit: 20, includeValues: true });
+
+// Tiered mode: pending/ready/error with stale built in — branch on status (there
+// is no <Suspense>: Solid's pairs with createResource). One holder per (cache, key).
+const profile = createBlazeAsyncValue<Profile>('profile', { load: loadProfile });
+profile().status;   // 'pending' | 'ready' | 'error'
+profile().stale;    // evicted to stay in capacity — render it, refresh in the background
+
+// Cleanup belongs to the owner: every accessor registers onCleanup, so unmounting
+// removes its view and the last one detaches the shared multiplexer listener.`
   const benchmarkExample = `pnpm bench            # Node: 10 scenarios × 5 payload sizes × 2 kinds
 pnpm bench:browser    # the identical suite in headless Chrome
 pnpm bench:ci         # --quick run + 20% regression gate
@@ -2471,6 +2505,61 @@ stop(); stopMany(); stopTag();         // idempotent — also safe from inside a
                     contracts under both <code>bundler</code> and <code>node16</code> resolution.
                     The example&apos;s Playwright suite then proves the same contract end-to-end
                     through a real SvelteKit server render.
+                  </p>
+                </section>
+
+                <section id="solid" className="mb-20 scroll-mt-28">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-flame shadow-lg shadow-[#8a1e2e]/10"><Zap size={20} /></div>
+                    <h3 className="text-3xl font-bold font-mono tracking-tight">Solid Binding</h3>
+                    <code className="font-mono text-sm text-muted-foreground">@blaze-cache/solid</code>
+                    <Badge className="text-xs px-2 py-0.5">New in {release.badge}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mb-6 max-w-3xl">
+                    The one binding with <strong>no server half</strong>: every entry point checks{" "}
+                    <code>isServer</code> from <code>solid-js/web</code> first and throws an
+                    explained error during a server render — <code>renderToString()</code> is not
+                    supported by contract, it fails immediately rather than shipping a hollow page.
+                    One provider over a ready-made cache, and three signal accessors that hold the
+                    cache&apos;s own reference: Solid signals compare by identity, so a write of the
+                    same object notifies nobody and there is nothing to clone or proxy.
+                  </p>
+                  <Card className="border-border bg-card overflow-hidden">
+                    <CardHeader className="border-b border-border">
+                      <code className="font-mono text-sm text-flame">BlazeProvider · useBlaze · createBlazeValue · createBlazeQuery · createBlazeAsyncValue</code>
+                    </CardHeader>
+                    <CardContent className="pt-6 relative">
+                      <CodeBlock code={solidExample} lang="tsx" /><CopyButton text={solidExample} />
+                    </CardContent>
+                  </Card>
+
+                  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { name: "BlazeProvider · useBlaze()", sig: "context over a ready-made cache", desc: "No async factory form — a cache that resolves later has no Suspense to wait in, so the provider takes the instance directly. useBlaze() reads it back and throws an error naming the provider (and the reactive-owner requirement) when missing. The provider's onError is the single sink for failures beneath it — a throwing listener, a rejected delivery, an imperative verb — each routed with a source; without one they go to console.error." },
+                      { name: "createBlazeValue<V>(key)", sig: "Accessor<V | undefined>", desc: "The cache's live reference by identity: a write of a new object updates the signal, an unrelated key changes nothing, and identity does the work a comparison would — Solid signals bail out when the reference is unchanged. The seed reads through the restored-snapshot overlay (a restored record counts as ready before any client write) and every later read is a peek, so none of it moves the hit rate or influences eviction. On a tiered cache it reads memory only — a disk-only value reads as undefined, which is exactly what createBlazeAsyncValue is for." },
+                      { name: "createBlazeQuery<V>(filter)", sig: "Accessor of a live page", desc: "Runs a core query filter and re-runs it whenever a mutation could change the result, through the shared multiplexer. Cursors page — loadMore() shows the next page, it does not accumulate — and refresh() restarts at page one. The filter may be a plain object or an accessor, and its content is the subscription identity: a fresh but equivalent object never resubscribes, a content change does. Reactive queries require createCache({ indexes: true }) and throw core's setup error at creation naming the option otherwise — never a silent fullScan; tiered mode calls queryAsync() and the first page arrives as pending." },
+                      { name: "createBlazeAsyncValue<V>(key, { load })", sig: "Accessor<BlazeAsyncState<V>>", desc: "pending / ready / error with the eviction rule built in: a value the cache dropped to stay in capacity keeps its value and sets stale: true (renderable — refresh in the background), while an invalidation drops to pending. State is shared per (cache, key): one holder, one loader and one in-flight request, a late subscriber converges immediately, and the last disposal releases all of it. load defaults to cache.getAsync. There is no suspense option — Solid's <Suspense> pairs with createResource, so branch on status instead." },
+                      { name: "Client-only by contract", sig: "isServer guard, first thing", desc: "Every public entry point checks solid-js/web's isServer before a subscription, a signal or a cache read, so renderToString() with this binding is an immediate, explained failure rather than a half-rendered page — and the guard is tested by spawning a child process without --conditions=browser, the one condition the browser-mode suite cannot create from inside itself. SolidStart is a 0.7.0 target; Solid 2.x is out of scope because 2.0 dropped solid-js/web, where the guard reads isServer." },
+                      { name: "Cleanup and failures", sig: "onCleanup per accessor", desc: "Every accessor registers onCleanup with the owner that created it: a component unmount or a disposed createRoot removes its view, and the multiplexer detaches at the last one — the conformance suite asserts the listener state after teardown equals the state before. A failing delivery is contained per subscription: it goes to the accessor's onError, then the provider's, with source 'listener' or 'view', so peers keep running." },
+                      { name: "Imperative verbs on the context", sig: "cache.set · invalidateTags · purgeKind", desc: "Solid has no imperative hooks — the context hands you the instance and the verbs live on it: cache.set, cache.delete, cache.invalidateTags, cache.clear, cache.flush, plus purgeKind(cache, '<binding>:<feature>') from integration-core. Wrap a call in your own try/catch and report through onError(error, 'imperative') from an event handler, as the examples/solid app does." },
+                      { name: "One package, no surprises", sig: "peers: solid-js ^1.9 · integration-core", desc: "ESM only, sideEffects: false, no wasm, no IndexedDB and no DOM at module scope — importing is inert, only calling in is guarded, and the root entry never reaches @blaze-cache/core. The duplicate-instance gate now walks examples/ as well as packages/, so exactly one copy resolves in every binding graph, the example app's included." },
+                    ].map((o) => (
+                      <div key={o.name} className="text-left rounded-xl border border-border bg-card px-4 py-3 shadow-sm hover:border-primary transition-colors group">
+                        <div className="font-mono text-sm font-semibold text-foreground group-hover:text-foreground">{o.name}</div>
+                        <div className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{o.sig}</div>
+                        <div className="mt-2 text-xs text-muted-foreground leading-relaxed">{o.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 max-w-3xl text-muted-foreground">
+                    18 offline tests: the shared ten-case conformance suite run twice with zero
+                    residue, value/query/async behaviour (converge-on-subscribe, cursor discipline,
+                    tiered stale-vs-pending), package shape and import-time safety — no wasm,
+                    IndexedDB or DOM in any shipped module, <code>@blaze-cache/core</code> never
+                    reached — the server guard&apos;s child-process spawn without{" "}
+                    <code>--conditions=browser</code>, and <code>expect-type</code> contracts under
+                    both <code>bundler</code> and <code>node16</code> resolution.
                   </p>
                 </section>
 
